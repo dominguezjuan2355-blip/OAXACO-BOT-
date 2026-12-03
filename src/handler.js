@@ -31,6 +31,7 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .dado
 ┃ ✦ .elegir opción1 | opción2
 ┃ ✦ .chiste
+┃ ✦ .abrazo @persona
 ┃ ✦ .consejo
 ┃
 ┃ 👥 GRUPOS
