@@ -32,18 +32,20 @@ async function startBot() {
       }
     })
 
-    sock.ev.on('connection.update', async ({ connection, lastDisconnect }) => {
-      if (connection === 'open') {
-        console.log('OAXACO BOT conectado.')
-        if (!state.creds.registered && process.env.BOT_NUMBER) {
-          try {
-            const code = await sock.requestPairingCode(process.env.BOT_NUMBER.replace(/[^0-9]/g, ''))
-            console.log('Código de vinculación:', code)
-          } catch (error) {
-            console.error('No se pudo generar el código:', error?.message || error)
-          }
+    if (!state.creds.registered && process.env.BOT_NUMBER) {
+      setTimeout(async () => {
+        try {
+          const number = process.env.BOT_NUMBER.replace(/[^0-9]/g, '')
+          const code = await sock.requestPairingCode(number)
+          console.log('Código de vinculación de OAXACO BOT:', code)
+        } catch (error) {
+          console.error('No se pudo generar el código:', error?.message || error)
         }
-      }
+      }, 3000)
+    }
+
+    sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
+      if (connection === 'open') console.log('OAXACO BOT conectado.')
       if (connection === 'close') {
         const status = new Boom(lastDisconnect?.error)?.output?.statusCode
         starting = false
