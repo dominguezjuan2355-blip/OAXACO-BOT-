@@ -11,6 +11,16 @@ const consejos = [
   'Un error no te define; lo importante es qué haces después.'
 ]
 
+const partidas = new Map()
+
+const preguntas = [
+  { q: '¿Cuál es la capital de Oaxaca?', a: 'oaxaca de juarez', hint: 'Empieza con Oaxaca.' },
+  { q: '¿Cuántos lados tiene un hexágono?', a: '6', hint: 'Es un número par.' },
+  { q: '¿Qué planeta es conocido como el planeta rojo?', a: 'marte', hint: 'Su nombre tiene cinco letras.' },
+  { q: '¿Cuánto es 9 × 7?', a: '63', hint: 'Está entre 60 y 65.' },
+  { q: '¿Cuál es el océano más grande?', a: 'pacifico', hint: 'Baña la costa de Oaxaca.' }
+]
+
 const chistes = [
   '¿Qué hace una abeja en el gimnasio? ¡Zum-ba!',
   '¿Qué le dijo un techo a otro? Techo de menos.',
@@ -99,6 +109,51 @@ export async function handleMessage(sock, msg) {
     const options = argumentText.split('|').map(x => x.trim()).filter(Boolean)
     if (options.length < 2) return reply('Escribe al menos dos opciones separadas por |.\\nEjemplo: .elegir pizza | tacos | torta')
     return reply('🎯 Yo elijo: *' + options[Math.floor(Math.random() * options.length)] + '*')
+  }
+
+  if (cmd === 'ppt' || cmd === 'piedrapapeltijera') {
+    const user = argumentText.toLowerCase().trim()
+    const choices = ['piedra', 'papel', 'tijera']
+    if (!choices.includes(user)) return reply('✊ Usa: .ppt piedra, .ppt papel o .ppt tijera')
+    const bot = choices[Math.floor(Math.random() * choices.length)]
+    const result = user === bot ? 'Empate.' : (user === 'piedra' && bot === 'tijera') || (user === 'papel' && bot === 'piedra') || (user === 'tijera' && bot === 'papel') ? '¡Ganaste!' : 'Esta vez gané yo.'
+    return reply(`🎮 Tú: *${user}*\\n🤖 Yo: *${bot}*\\n\\n${result}`)
+  }
+
+  if (cmd === 'trivia') {
+    const q = preguntas[Math.floor(Math.random() * preguntas.length)]
+    partidas.set(jid, { answer: q.a, question: q.q })
+    return reply(`🧠 *TRIVIA OAXACO*\\n${q.q}\\n\\nResponde con *.responder tu respuesta*.\\nPista: ${q.hint}`)
+  }
+
+  if (cmd === 'responder') {
+    const game = partidas.get(jid)
+    if (!game) return reply('Primero inicia una pregunta con .trivia')
+    if (!argumentText) return reply('Escribe tu respuesta. Ejemplo: .responder Marte')
+    const normalize = value => value.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim()
+    if (normalize(argumentText) === normalize(game.answer)) {
+      partidas.delete(jid)
+      return reply('🎉 ¡Correcto! Buena respuesta.')
+    }
+    return reply('❌ No es esa. ¡Inténtalo otra vez!')
+  }
+
+  if (cmd === 'adivina') {
+    const key = jid + ':' + (msg.key.participant || jid)
+    if (!argumentText) {
+      const secret = 1 + Math.floor(Math.random() * 20)
+      partidas.set(key, { number: secret })
+      return reply('🔢 Ya pensé un número del 1 al 20. Adivínalo con .adivina número')
+    }
+    const guess = Number(argumentText)
+    if (!Number.isInteger(guess) || guess < 1 || guess > 20) return reply('Elige un número entero del 1 al 20.')
+    const game = partidas.get(key)
+    if (!game || typeof game.number !== 'number') return reply('Primero inicia con .adivina')
+    if (guess === game.number) {
+      partidas.delete(key)
+      return reply('🎉 ¡Le atinaste! Inicia otra ronda con .adivina')
+    }
+    return reply(guess < game.number ? '⬆️ Es más alto.' : '⬇️ Es más bajo.')
   }
 
   if (cmd === 'abrazo' || cmd === 'hug') {
