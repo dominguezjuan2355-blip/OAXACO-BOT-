@@ -1,0 +1,20 @@
+{
+  "name": "oaxaco-bot",
+  "version": "1.0.0",
+  "description": "Bot de WhatsApp con identidad anime y temática de Oaxaca",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "check": "node --check index.js && node --check src/handler.js && node --check src/plugins/top.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.0.0-rc14",
+    "@hapi/boom": "^10.0.1",
+    "dotenv": "^16.4.7",
+    "pino": "^9.6.0"
+  }
+}
