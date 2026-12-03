@@ -44,7 +44,8 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .elegir opción1 | opción2
 ┃ ✦ .chiste
 ┃ ✦ .meme
-┃ ✦ .sticker (envía una imagen con este texto)
+┃ ✦ .sticker (imagen o respuesta a imagen)
+┃ ✦ .toimg (responde a un sticker)
 ┃ ✦ .hola @persona
 ┃ ✦ .feliz @persona
 ┃ ✦ .triste @persona
@@ -130,8 +131,9 @@ export async function handleMessage(sock, msg) {
   }
 
   if (cmd === 'sticker' || cmd === 's') {
-    const imageMessage = msg.message.imageMessage
-    if (!imageMessage) return reply('🖼️ Envía una imagen con el texto .sticker en el mismo mensaje.')
+    const context = msg.message.extendedTextMessage?.contextInfo
+    const imageMessage = msg.message.imageMessage || context?.quotedMessage?.imageMessage
+    if (!imageMessage) return reply('🖼️ Envía una imagen con .sticker o responde a una imagen con .sticker.')
     const maxInputBytes = 8 * 1024 * 1024
     if (Number(imageMessage.fileLength || 0) > maxInputBytes) return reply('La imagen supera el límite de 8 MB. Envía una más ligera.')
     try {
@@ -157,6 +159,24 @@ export async function handleMessage(sock, msg) {
     } catch (error) {
       console.error('Error creando sticker:', error?.message || error)
       return reply('😿 No pude convertir esa imagen. Prueba con JPG, PNG o WebP.')
+    }
+  }
+
+  if (cmd === 'toimg') {
+    const context = msg.message.extendedTextMessage?.contextInfo
+    const stickerMessage = context?.quotedMessage?.stickerMessage || msg.message.stickerMessage
+    if (!stickerMessage) return reply('Responde a un sticker con .toimg para convertirlo en imagen.')
+    try {
+      const stream = await downloadContentFromMessage(stickerMessage, 'sticker')
+      const chunks = []
+      for await (const chunk of stream) chunks.push(chunk)
+      const input = Buffer.concat(chunks)
+      if (!input.length || input.length > 8 * 1024 * 1024) return reply('No pude procesar ese sticker.')
+      const image = await sharp(input).png().toBuffer()
+      return sock.sendMessage(jid, { image, caption: '🖼️ Sticker convertido a imagen.' }, { quoted: msg })
+    } catch (error) {
+      console.error('Error convirtiendo sticker:', error?.message || error)
+      return reply('😿 No pude convertir ese sticker.')
     }
   }
 
