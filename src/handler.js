@@ -41,6 +41,14 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .dado
 ┃ ✦ .elegir opción1 | opción2
 ┃ ✦ .chiste
+┃ ✦ .meme
+┃ ✦ .hola @persona
+┃ ✦ .feliz @persona
+┃ ✦ .triste @persona
+┃ ✦ .llorar @persona
+┃ ✦ .reir @persona
+┃ ✦ .enojado @persona
+┃ ✦ .cafe
 ┃ ✦ .ppt piedra | papel | tijera
 ┃ ✦ .trivia
 ┃ ✦ .responder respuesta
@@ -115,6 +123,34 @@ export async function handleMessage(sock, msg) {
     return reply('🎯 Yo elijo: *' + options[Math.floor(Math.random() * options.length)] + '*')
   }
 
+  if (cmd === 'meme') {
+    try {
+      const response = await fetch('https://meme-api.com/gimme/SpanishMeme', { headers: { 'User-Agent': 'OAXACO-BOT/1.0' }, signal: AbortSignal.timeout(10000) })
+      if (!response.ok) throw new Error('Meme service unavailable')
+      const data = await response.json()
+      if (!data.url || !/\.(jpg|jpeg|png|webp)(\?|$)/i.test(data.url)) throw new Error('Invalid image')
+      return sock.sendMessage(jid, { image: { url: data.url }, caption: '😂 *' + String(data.title || 'Meme del momento').slice(0, 180) + '*' }, { quoted: msg })
+    } catch { return reply('😿 No pude conseguir un meme ahora. Inténtalo más tarde.') }
+  }
+
+  const animeReactions = {
+    hola: { emoji: '👋', urls: ['https://media.tenor.com/R_NC_-tZTYgAAAPo/bleach-anime-ichigo-%26-rukia.mp4', 'https://media.tenor.com/-Araah2gSs4AAAPo/itadori-yuji-jjk.mp4'] },
+    feliz: { emoji: '😁', urls: ['https://media.tenor.com/ZQndYO4NwBcAAAPo/gojo-satoru.mp4', 'https://media.tenor.com/UuGHB-dCG_gAAAPo/konata-happy.mp4'] },
+    triste: { emoji: '🥺', urls: ['https://media.tenor.com/YS2hbVD4hGIAAAPo/anime-noragami.mp4', 'https://media.tenor.com/VO2in_SxlvAAAAPo/sad-taiga-aisaka.mp4'] },
+    llorar: { emoji: '😭', urls: ['https://media.tenor.com/j_jAo-neywoAAAPo/marin-crying-marin-kitagawa.mp4', 'https://media.tenor.com/PYOMyiz9VckAAAPo/sad-anime-boy-crying.mp4'] },
+    reir: { emoji: '🤣', urls: ['https://media.tenor.com/nqTDeAS9sL8AAAPo/fairy-tail-natsu.mp4', 'https://media.tenor.com/BP9vMzwRSZwAAAPo/laughing-lol.mp4'] },
+    enojado: { emoji: '😡', urls: ['https://media.tenor.com/tx3x8ANgbBwAAAPo/the-dreaming-boy-is-a-realist-yumemiru-danshi.mp4', 'https://media.tenor.com/pbqNBWOx6xUAAAPo/annoyed-anime-girl-annoyed.mp4'] },
+    cafe: { emoji: '☕', urls: ['https://media.tenor.com/RXbJCXFnwIwAAAPo/hugs-anime.mp4', 'https://media.tenor.com/SYsRdiK-T7gAAAPo/hug-anime.mp4'] }
+  }
+  if (Object.hasOwn(animeReactions, cmd)) {
+    const reaction = animeReactions[cmd]
+    const context = msg.message.extendedTextMessage?.contextInfo
+    const target = context?.mentionedJid?.[0] || context?.participant
+    const sender = msg.key.participant || msg.key.remoteJid
+    const mentions = target ? [sender, target] : [sender]
+    const caption = target ? reaction.emoji + ' @' + sender.split('@')[0] + ' manda una reacción a @' + target.split('@')[0] : reaction.emoji + ' ¡Reacción anime!'
+    return sock.sendMessage(jid, { video: { url: reaction.urls[Math.floor(Math.random() * reaction.urls.length)] }, gifPlayback: true, caption, mentions }, { quoted: msg })
+  }
   if (cmd === 'ppt' || cmd === 'piedrapapeltijera') {
     const user = argumentText.toLowerCase().trim()
     const choices = ['piedra', 'papel', 'tijera']
