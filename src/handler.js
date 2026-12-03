@@ -11,17 +11,41 @@ const consejos = [
   'Un error no te define; lo importante es qué haces después.'
 ]
 
+const chistes = [
+  '¿Qué hace una abeja en el gimnasio? ¡Zum-ba!',
+  '¿Qué le dijo un techo a otro? Techo de menos.',
+  '¿Por qué el libro de matemáticas estaba triste? Porque tenía muchos problemas.',
+  '¿Qué hace una computadora cuando tiene frío? Cierra Windows.',
+  '¿Cuál es el colmo de un jardinero? Que siempre lo dejen plantado.'
+]
+
 const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .menu
 ┃ ✦ .ping
+┃ ✦ .uptime
+┃
+┃ 🎲 DIVERSIÓN
 ┃ ✦ .top más guapos
 ┃ ✦ .8ball <pregunta>
 ┃ ✦ .moneda
 ┃ ✦ .dado
+┃ ✦ .elegir opción1 | opción2
+┃ ✦ .chiste
 ┃ ✦ .consejo
+┃
+┃ 👥 GRUPOS
+┃ ✦ .infogrupo
+┃ ✦ .admins
+┃ ✦ .linkgrupo
 ╰━━━━━━━━━━━━━━━━━━╯
-🌺 Prefijo: ${prefix}
-Más módulos se incorporarán después de adaptarlos y probarlos.`
+🌺 Prefijo: ${prefix}`
+
+const formatDuration = (seconds) => {
+  const days = Math.floor(seconds / 86400)
+  const hours = Math.floor((seconds % 86400) / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  return [days && `${days}d`, hours && `${hours}h`, minutes && `${minutes}m`].filter(Boolean).join(' ') || 'menos de 1m'
+}
 
 export async function handleMessage(sock, msg) {
   if (!msg.message || msg.key.fromMe || msg.key.remoteJid === 'status@broadcast') return
@@ -37,36 +61,68 @@ export async function handleMessage(sock, msg) {
   const cmd = (rawCommand || '').toLowerCase()
   const argumentText = args.join(' ')
   const isGroup = jid.endsWith('@g.us')
+  const reply = (text, extra = {}) => sock.sendMessage(jid, { text, ...extra }, { quoted: msg })
 
-  if (cmd === 'menu' || cmd === 'help') {
-    return sock.sendMessage(jid, { text: menu }, { quoted: msg })
-  }
-
-  if (cmd === 'ping') {
-    return sock.sendMessage(jid, { text: '🏜️ OAXACO BOT activo.' }, { quoted: msg })
-  }
+  if (cmd === 'menu' || cmd === 'help') return reply(menu)
+  if (cmd === 'ping') return reply('🏜️ OAXACO BOT activo.')
+  if (cmd === 'uptime') return reply('⏱️ Tiempo activo: ' + formatDuration(process.uptime()))
 
   if (cmd === 'top' && argumentText.toLowerCase().includes('guapos')) {
-    if (!isGroup) return sock.sendMessage(jid, { text: 'Este comando funciona en grupos.' }, { quoted: msg })
+    if (!isGroup) return reply('Este comando funciona en grupos.')
     return topGuapos(sock, msg)
   }
 
   if (cmd === '8ball' || cmd === 'oraculo') {
-    if (!argumentText) return sock.sendMessage(jid, { text: 'Escribe una pregunta. Ejemplo: .8ball ¿ganará mi equipo?' }, { quoted: msg })
+    if (!argumentText) return reply('Escribe una pregunta. Ejemplo: .8ball ¿ganará mi equipo?')
     const answers = ['Sí, definitivamente.', 'Todo apunta a que sí.', 'Puede ser.', 'Mejor vuelve a preguntar después.', 'No parece probable.', 'Las señales dicen que no.']
-    const answer = answers[Math.floor(Math.random() * answers.length)]
-    return sock.sendMessage(jid, { text: '🔮 ' + answer }, { quoted: msg })
+    return reply('🔮 ' + answers[Math.floor(Math.random() * answers.length)])
   }
 
   if (cmd === 'moneda' || cmd === 'coin') {
-    return sock.sendMessage(jid, { text: Math.random() < 0.5 ? '🪙 Cayó águila.' : '🪙 Cayó sol.' }, { quoted: msg })
+    return reply(Math.random() < 0.5 ? '🪙 Cayó águila.' : '🪙 Cayó sol.')
   }
 
   if (cmd === 'dado' || cmd === 'dice') {
-    return sock.sendMessage(jid, { text: '🎲 Salió: ' + (1 + Math.floor(Math.random() * 6)) }, { quoted: msg })
+    return reply('🎲 Salió: ' + (1 + Math.floor(Math.random() * 6)))
   }
 
   if (cmd === 'consejo') {
-    return sock.sendMessage(jid, { text: '🌿 ' + consejos[Math.floor(Math.random() * consejos.length)] }, { quoted: msg })
+    return reply('🌿 ' + consejos[Math.floor(Math.random() * consejos.length)])
+  }
+
+  if (cmd === 'chiste' || cmd === 'chiste') {
+    return reply('😂 ' + chistes[Math.floor(Math.random() * chistes.length)])
+  }
+
+  if (cmd === 'elegir' || cmd === 'sorteo') {
+    const options = argumentText.split('|').map(x => x.trim()).filter(Boolean)
+    if (options.length < 2) return reply('Escribe al menos dos opciones separadas por |.\\nEjemplo: .elegir pizza | tacos | torta')
+    return reply('🎯 Yo elijo: *' + options[Math.floor(Math.random() * options.length)] + '*')
+  }
+
+  if (cmd === 'infogrupo') {
+    if (!isGroup) return reply('Este comando solo funciona en grupos.')
+    const metadata = await sock.groupMetadata(jid)
+    const admins = (metadata.participants || []).filter(p => p.admin).length
+    return reply(`👥 *INFORMACIÓN DEL GRUPO*\\n\\n📌 Nombre: ${metadata.subject || 'Sin nombre'}\\n🆔 Integrantes: ${metadata.participants?.length || 0}\\n🛡️ Administradores: ${admins}`)
+  }
+
+  if (cmd === 'admins') {
+    if (!isGroup) return reply('Este comando solo funciona en grupos.')
+    const metadata = await sock.groupMetadata(jid)
+    const admins = (metadata.participants || []).filter(p => p.admin)
+    if (!admins.length) return reply('No encontré administradores.')
+    const lines = admins.map((p, i) => `${i + 1}. @${p.id.split('@')[0]}`)
+    return reply('🛡️ *ADMINISTRADORES*\\n\\n' + lines.join('\\n'), { mentions: admins.map(p => p.id) })
+  }
+
+  if (cmd === 'linkgrupo') {
+    if (!isGroup) return reply('Este comando solo funciona en grupos.')
+    try {
+      const code = await sock.groupInviteCode(jid)
+      return reply('🔗 Enlace de invitación:\\nhttps://chat.whatsapp.com/' + code)
+    } catch {
+      return reply('No pude obtener el enlace. Puede que el bot no tenga permiso de administrador.')
+    }
   }
 }
