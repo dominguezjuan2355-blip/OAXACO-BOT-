@@ -41,6 +41,10 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .dado
 ┃ ✦ .elegir opción1 | opción2
 ┃ ✦ .chiste
+┃ ✦ .ppt piedra | papel | tijera
+┃ ✦ .trivia
+┃ ✦ .responder respuesta
+┃ ✦ .adivina (inicia) / .adivina número
 ┃ ✦ .abrazo @persona
 ┃ ✦ .consejo
 ┃
