@@ -33,7 +33,7 @@ export async function handleMessage(sock, msg) {
     || ''
   if (!body.startsWith(prefix)) return
 
-  const [rawCommand, ...args] = body.slice(prefix.length).trim().split(/\\s+/)
+  const [rawCommand, ...args] = body.slice(prefix.length).trim().split(/\s+/)
   const cmd = (rawCommand || '').toLowerCase()
   const argumentText = args.join(' ')
   const isGroup = jid.endsWith('@g.us')
