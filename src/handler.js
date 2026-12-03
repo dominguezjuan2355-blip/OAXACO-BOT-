@@ -1,4 +1,6 @@
 import { topGuapos } from './plugins/top.js'
+import { downloadContentFromMessage } from '@whiskeysockets/baileys'
+import sharp from 'sharp'
 
 const prefix = process.env.PREFIX || '.'
 const botName = process.env.BOT_NAME || 'OAXACO BOT'
@@ -42,6 +44,7 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .elegir opción1 | opción2
 ┃ ✦ .chiste
 ┃ ✦ .meme
+┃ ✦ .sticker (envía una imagen con este texto)
 ┃ ✦ .hola @persona
 ┃ ✦ .feliz @persona
 ┃ ✦ .triste @persona
@@ -124,6 +127,37 @@ export async function handleMessage(sock, msg) {
     const options = argumentText.split('|').map(x => x.trim()).filter(Boolean)
     if (options.length < 2) return reply('Escribe al menos dos opciones separadas por |.\\nEjemplo: .elegir pizza | tacos | torta')
     return reply('🎯 Yo elijo: *' + options[Math.floor(Math.random() * options.length)] + '*')
+  }
+
+  if (cmd === 'sticker' || cmd === 's') {
+    const imageMessage = msg.message.imageMessage
+    if (!imageMessage) return reply('🖼️ Envía una imagen con el texto .sticker en el mismo mensaje.')
+    const maxInputBytes = 8 * 1024 * 1024
+    if (Number(imageMessage.fileLength || 0) > maxInputBytes) return reply('La imagen supera el límite de 8 MB. Envía una más ligera.')
+    try {
+      const stream = await downloadContentFromMessage(imageMessage, 'image')
+      const chunks = []
+      for await (const chunk of stream) chunks.push(chunk)
+      const input = Buffer.concat(chunks)
+      if (!input.length || input.length > maxInputBytes) return reply('No pude procesar esa imagen o supera los 8 MB.')
+      let sticker = await sharp(input)
+        .rotate()
+        .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 78, effort: 4 })
+        .toBuffer()
+      if (sticker.length > 1024 * 1024) {
+        sticker = await sharp(input)
+          .rotate()
+          .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
+          .webp({ quality: 55, effort: 5 })
+          .toBuffer()
+      }
+      if (sticker.length > 1024 * 1024) return reply('La imagen quedó demasiado pesada para convertirla en sticker. Prueba con otra.')
+      return sock.sendMessage(jid, { sticker }, { quoted: msg })
+    } catch (error) {
+      console.error('Error creando sticker:', error?.message || error)
+      return reply('😿 No pude convertir esa imagen. Prueba con JPG, PNG o WebP.')
+    }
   }
 
   if (cmd === 'meme') {
