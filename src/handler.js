@@ -60,6 +60,9 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .infogrupo
 ┃ ✦ .admins
 ┃ ✦ .linkgrupo
+┃ ✦ .id
+┃ ✦ .userinfo @persona
+┃ ✦ .encuesta pregunta | opción1 | opción2
 ╰━━━━━━━━━━━━━━━━━━╯
 🌺 Prefijo: ${prefix}`
 
@@ -140,7 +143,7 @@ export async function handleMessage(sock, msg) {
     llorar: { emoji: '😭', urls: ['https://media.tenor.com/j_jAo-neywoAAAPo/marin-crying-marin-kitagawa.mp4', 'https://media.tenor.com/PYOMyiz9VckAAAPo/sad-anime-boy-crying.mp4'] },
     reir: { emoji: '🤣', urls: ['https://media.tenor.com/nqTDeAS9sL8AAAPo/fairy-tail-natsu.mp4', 'https://media.tenor.com/BP9vMzwRSZwAAAPo/laughing-lol.mp4'] },
     enojado: { emoji: '😡', urls: ['https://media.tenor.com/tx3x8ANgbBwAAAPo/the-dreaming-boy-is-a-realist-yumemiru-danshi.mp4', 'https://media.tenor.com/pbqNBWOx6xUAAAPo/annoyed-anime-girl-annoyed.mp4'] },
-    cafe: { emoji: '☕', urls: ['https://media.tenor.com/RXbJCXFnwIwAAAPo/hugs-anime.mp4', 'https://media.tenor.com/SYsRdiK-T7gAAAPo/hug-anime.mp4'] }
+    cafe: { emoji: '☕', urls: ['https://media.tenor.com/MpCcg8u5LlAAAAPo/yui-hirasawa-k-on.mp4', 'https://media.tenor.com/Ny0Es5mpN5MAAAPo/coffee-ashita-no-joe.mp4', 'https://media.tenor.com/-FuVAsEDlZcAAAPo/aesthetic-coffee.mp4'] }
   }
   if (Object.hasOwn(animeReactions, cmd)) {
     const reaction = animeReactions[cmd]
@@ -233,6 +236,30 @@ export async function handleMessage(sock, msg) {
     return reply('🛡️ *ADMINISTRADORES*\\n\\n' + lines.join('\\n'), { mentions: admins.map(p => p.id) })
   }
 
+  if (cmd === 'id') {
+    return reply('🆔 ID del chat: ' + jid + (msg.key.participant ? '\\n👤 Tu ID: ' + msg.key.participant : ''))
+  }
+
+  if (cmd === 'userinfo') {
+    const context = msg.message.extendedTextMessage?.contextInfo
+    const target = context?.mentionedJid?.[0] || context?.participant || msg.key.participant || jid
+    let adminText = 'No aplica en chat privado.'
+    if (isGroup) {
+      const metadata = await sock.groupMetadata(jid)
+      const participant = metadata.participants?.find(p => p.id === target)
+      adminText = participant?.admin ? 'Sí' : 'No'
+    }
+    return reply('👤 *USUARIO*\\n🆔 ' + target + '\\n🛡️ Administrador: ' + adminText, { mentions: [target] })
+  }
+
+  if (cmd === 'encuesta') {
+    if (!argumentText.includes('|')) return reply('Formato: .encuesta ¿Qué hacemos? | jugar | platicar')
+    const parts = argumentText.split('|').map(x => x.trim()).filter(Boolean)
+    const question = parts.shift()
+    if (!question || parts.length < 2) return reply('La encuesta necesita una pregunta y al menos dos opciones.')
+    if (parts.length > 12) return reply('Puedes poner como máximo 12 opciones.')
+    return sock.sendMessage(jid, { poll: { name: question.slice(0, 250), values: parts.map(x => x.slice(0, 100)), selectableCount: 1 } }, { quoted: msg })
+  }
   if (cmd === 'linkgrupo') {
     if (!isGroup) return reply('Este comando solo funciona en grupos.')
     try {
