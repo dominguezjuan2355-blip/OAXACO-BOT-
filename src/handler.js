@@ -90,7 +90,7 @@ export async function handleMessage(sock, msg) {
     return reply('🌿 ' + consejos[Math.floor(Math.random() * consejos.length)])
   }
 
-  if (cmd === 'chiste' || cmd === 'chiste') {
+  if (cmd === 'chiste') {
     return reply('😂 ' + chistes[Math.floor(Math.random() * chistes.length)])
   }
 
@@ -98,6 +98,27 @@ export async function handleMessage(sock, msg) {
     const options = argumentText.split('|').map(x => x.trim()).filter(Boolean)
     if (options.length < 2) return reply('Escribe al menos dos opciones separadas por |.\\nEjemplo: .elegir pizza | tacos | torta')
     return reply('🎯 Yo elijo: *' + options[Math.floor(Math.random() * options.length)] + '*')
+  }
+
+  if (cmd === 'abrazo' || cmd === 'hug') {
+    const context = msg.message.extendedTextMessage?.contextInfo
+    const target = context?.mentionedJid?.[0] || context?.participant
+    const clips = [
+      'https://media.tenor.com/J7eGDvGeP9IAAAPo/enage-kiss-anime-hug.mp4',
+      'https://media.tenor.com/7f9CqFtd4SsAAAPo/hug.mp4',
+      'https://media.tenor.com/RXbJCXFnwIwAAAPo/hugs-anime.mp4',
+      'https://media.tenor.com/SYsRdiK-T7gAAAPo/hug-anime.mp4'
+    ]
+    const mentions = target ? [msg.key.participant || msg.key.remoteJid, target] : [msg.key.participant || msg.key.remoteJid]
+    const caption = target
+      ? '🫂 @' + mentions[0].split('@')[0] + ' le manda un abrazo a @' + target.split('@')[0]
+      : '🫂 ¡Un abrazo para ti!'
+    return sock.sendMessage(jid, {
+      video: { url: clips[Math.floor(Math.random() * clips.length)] },
+      gifPlayback: true,
+      caption,
+      mentions
+    }, { quoted: msg })
   }
 
   if (cmd === 'infogrupo') {
