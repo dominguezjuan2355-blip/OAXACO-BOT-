@@ -144,7 +144,7 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .antilink on/off (enlaces de invitación)
 ┃ ✦ .linkgrupo
 ┃ ✦ .id
-┃ ✦ .userinfo @persona
+┃ ✦ .userinfo @persona\n┃ ✦ .getpp @persona (foto de perfil)
 ┃ ✦ .encuesta pregunta | opción1 | opción2
 ┃ ✦ .promote @persona (dar admin)
 ┃ ✦ .demote @persona (quitar admin)
@@ -505,6 +505,21 @@ export async function handleMessage(sock, msg) {
 
   if (cmd === 'id') {
     return reply('🆔 ID del chat: ' + jid + (msg.key.participant ? '\\n👤 Tu ID: ' + msg.key.participant : ''))
+  }
+
+  if (cmd === 'getpp') {
+    const context = msg.message.extendedTextMessage?.contextInfo
+    const target = context?.mentionedJid?.[0] || context?.participant || msg.key.participant || jid
+    try {
+      const pictureUrl = await sock.profilePictureUrl(target, 'image')
+      return sock.sendMessage(jid, {
+        image: { url: pictureUrl },
+        caption: '🖼️ Foto de perfil de @' + target.split('@')[0],
+        mentions: [target]
+      }, { quoted: msg })
+    } catch {
+      return reply('No pude obtener la foto de perfil. Puede que la persona no tenga una foto visible para el bot.')
+    }
   }
 
   if (cmd === 'userinfo') {
