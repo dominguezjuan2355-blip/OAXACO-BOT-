@@ -114,6 +114,7 @@ const formatDuration = (seconds) => {
 export async function handleMessage(sock, msg) {
   if (!msg.message || msg.key.fromMe || msg.key.remoteJid === 'status@broadcast') return
   const jid = msg.key.remoteJid
+  const isGroup = jid.endsWith('@g.us')
   const body = msg.message.conversation
     || msg.message.extendedTextMessage?.text
     || msg.message.imageMessage?.caption
@@ -134,7 +135,6 @@ export async function handleMessage(sock, msg) {
   const [rawCommand, ...args] = body.slice(prefix.length).trim().split(/\s+/)
   const cmd = (rawCommand || '').toLowerCase()
   const argumentText = args.join(' ')
-  const isGroup = jid.endsWith('@g.us')
   const reply = (text, extra = {}) => sock.sendMessage(jid, { text, ...extra }, { quoted: msg })
 
   if (cmd === 'menu' || cmd === 'help') return reply(menu)
