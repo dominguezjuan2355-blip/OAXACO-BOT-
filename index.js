@@ -1,5 +1,5 @@
 import 'dotenv/config'
-import makeWASocket, { DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion } from '@whiskeysockets/baileys'
+import makeWASocket, { Browsers, DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion } from '@whiskeysockets/baileys'
 import { Boom } from '@hapi/boom'
 import pino from 'pino'
 import { handleMessage } from './src/handler.js'
@@ -19,7 +19,7 @@ async function startBot() {
       auth: state,
       logger,
       printQRInTerminal: false,
-      browser: ['OAXACO BOT', 'Chrome', '1.0.0'],
+      browser: Browsers.macOS('Chrome'),
       generateHighQualityLinkPreview: true
     })
 
