@@ -633,7 +633,7 @@ export async function handleMessage(sock, msg) {
       beso: { emoji: '😘', verb: 'le manda un beso a', clips: ['https://media.tenor.com/J7eGDvGeP9IAAAPo/enage-kiss-anime-hug.mp4'] },
       love: { emoji: '💗', verb: 'le demuestra cariño a', clips: ['https://media.tenor.com/RXbJCXFnwIwAAAPo/hugs-anime.mp4', 'https://media.tenor.com/SYsRdiK-T7gAAAPo/hug-anime.mp4'] },
       amor: { emoji: '💗', verb: 'le demuestra cariño a', clips: ['https://media.tenor.com/RXbJCXFnwIwAAAPo/hugs-anime.mp4'] },
-      highfive: { emoji: '🙌', verb: 'choca los cinco con', clips: ['https://media.tenor.com/9vR2kK7p4gAAAAPo/anime-high-five.mp4'] },
+      highfive: { emoji: '🙌', verb: 'choca los cinco con', clips: [] },
       choca: { emoji: '🙌', verb: 'choca los cinco con', clips: ['https://media.tenor.com/9vR2kK7p4gAAAAPo/anime-high-five.mp4'] }
     }
     const action = actions[cmd]
@@ -642,6 +642,7 @@ export async function handleMessage(sock, msg) {
     const caption = target
       ? action.emoji + ' @' + sender.split('@')[0] + ' ' + action.verb + ' @' + target.split('@')[0]
       : action.emoji + ' @' + recipient.split('@')[0] + ' recibe cariño del bot. No te emociones, es gratis 😂'
+    if (!action.clips.length) return sock.sendMessage(jid, { text: caption + ' 🙌', mentions }, { quoted: msg })
     return sock.sendMessage(jid, { video: { url: action.clips[Math.floor(Math.random() * action.clips.length)] }, gifPlayback: true, caption, mentions }, { quoted: msg })
   }
   if (cmd === 'ship' || cmd === 'parejas' || cmd === 'pareja' || cmd === 'formarpareja') {
