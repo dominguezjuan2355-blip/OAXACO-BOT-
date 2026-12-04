@@ -278,41 +278,52 @@ export async function handleMessage(sock, msg) {
         if (!buffer.length || buffer.length > 10 * 1024 * 1024) throw new Error('La imagen está vacía o supera 10 MB.')
         return sock.sendMessage(jid, { image: buffer, caption: '🖼️ Imagen enviada por OAXACO BOT' }, { quoted: msg })
       }
-      const endpoint = 'https://id.pinterest.com/resource/BaseSearchResource/get/?source_url=%2Fsearch%2Fpins%2F%3Fq%3D' + encodeURIComponent(query) + '%26rs%3Dtyped&data=' + encodeURIComponent(JSON.stringify({
+
+      const sourceUrl = '/search/pins/?q=' + encodeURIComponent(query)
+      const dataParam = JSON.stringify({
         options: {
           query,
           scope: 'pins',
           page_size: 10,
           rs: 'typed',
-          auto_correction_disabled: false
+          auto_correction_disabled: false,
+          bookmarks: ['']
         },
         context: {}
-      }))
+      })
+      const endpoint = new URL('https://www.pinterest.com/resource/BaseSearchResource/get/')
+      endpoint.searchParams.set('source_url', sourceUrl)
+      endpoint.searchParams.set('data', dataParam)
       const response = await fetch(endpoint, {
         headers: {
           accept: 'application/json, text/javascript, */*; q=0.01',
-          referer: 'https://www.pinterest.com/',
-          'user-agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36',
-          'x-requested-with': 'XMLHttpRequest'
+          'accept-language': 'es-MX,es;q=0.9,en;q=0.8',
+          referer: 'https://www.pinterest.com' + sourceUrl,
+          'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+          'x-requested-with': 'XMLHttpRequest',
+          'x-pinterest-appstate': 'active',
+          'x-pinterest-pws-handler': 'www/search/[scope].js',
+          'x-pinterest-source-url': sourceUrl
         },
-        signal: AbortSignal.timeout(15000)
+        signal: AbortSignal.timeout(20000)
       })
       if (!response.ok) throw new Error('Pinterest respondió HTTP ' + response.status)
       const data = await response.json()
-      const pins = data?.resource_response?.data?.results
+      const payload = data?.resource_response?.data
+      const pins = Array.isArray(payload) ? payload : payload?.results
       const results = Array.isArray(pins) ? pins.map(item => ({
         url: item?.images?.orig?.url || item?.images?.['736x']?.url || item?.images?.['474x']?.url,
-        title: item?.title || 'Imagen de Pinterest',
+        title: item?.title || item?.grid_title || 'Imagen de Pinterest',
         link: item?.id ? 'https://www.pinterest.com/pin/' + item.id + '/' : 'https://www.pinterest.com/'
       })).filter(item => item.url).slice(0, 4) : []
-      if (!results.length) return reply('No encontré imágenes para: ' + query)
-      await reply('📌 *PINTEREST*\n🔎 Búsqueda: ' + query + '\n🖼️ Resultados: ' + results.length)
+      if (!results.length) throw new Error('Pinterest no devolvió resultados de imágenes.')
+      await reply('📌 *PINTEREST*\\n🔎 Búsqueda: ' + query + '\\n🖼️ Resultados: ' + results.length)
       for (const item of results) {
-        await sock.sendMessage(jid, { image: { url: item.url }, caption: item.title + '\n' + item.link }, { quoted: msg })
+        await sock.sendMessage(jid, { image: { url: item.url }, caption: item.title + '\\n' + item.link }, { quoted: msg })
       }
     } catch (error) {
       console.error('Error en .pin:', error?.message || error)
-      return reply('No pude buscar imágenes ahora. Pinterest puede limitar las búsquedas; inténtalo más tarde.')
+      return reply('No pude buscar imágenes ahora. Pinterest rechazó la búsqueda o no devolvió imágenes; inténtalo más tarde.')
     }
     return
   }
