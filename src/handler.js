@@ -121,7 +121,7 @@ const menu = [
   '┃ ✦ .sa (efecto) / responde a video (sticker con audio)',
   '┃ ✦ .sticker / .toimg',
   '┃ ✦ .hola / .feliz / .happy / .triste',
-  '┃ ✦ .llorar / .reir / .enojado / .cafe',
+  '┃ ✦ .llorar / .cry / .reir / .laugh / .jaja',\n  '┃ ✦ .enojado / .angry / .sad / .cafe',\n  '┃ ✦ .buenosdias / .noches',
   '┃ ✦ .kiss / .love / .hug / .abrazo',
   '┃ ✦ .dance / .wave / .pat',
   '┃ ✦ .ppt piedra | papel | tijera',
