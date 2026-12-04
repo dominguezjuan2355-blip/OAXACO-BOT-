@@ -6,7 +6,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "check": "node --check index.js && node --check src/handler.js && node --check src/plugins/top.js"
+    "check": "node --check index.js && node --check src/handler.js && node --check src/plugins/top.js && node --check src/plugins/sound-sticker.js"
   },
   "engines": {
     "node": ">=22"
@@ -16,6 +16,7 @@
     "@hapi/boom": "^10.0.1",
     "dotenv": "^16.4.7",
     "pino": "^9.6.0",
-    "sharp": "^0.34.5"
+    "sharp": "^0.34.5",
+    "ffmpeg-static": "^5.2.0"
   }
 }

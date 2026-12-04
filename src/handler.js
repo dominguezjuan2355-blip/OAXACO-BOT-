@@ -1,6 +1,7 @@
 import { topGuapos, topRanking } from './plugins/top.js'
 import { downloadContentFromMessage } from '@whiskeysockets/baileys'
 import sharp from 'sharp'
+import { createVideoSoundSticker, sendRandomSoundEffect } from './plugins/sound-sticker.js'
 
 const prefix = process.env.PREFIX || '.'
 const botName = process.env.BOT_NAME || 'OAXACO BOT'
@@ -46,6 +47,7 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .elegir opción1 | opción2
 ┃ ✦ .chiste
 ┃ ✦ .meme
+┃ ✦ .sa (efecto aleatorio) / responde a un video
 ┃ ✦ .sticker (imagen o respuesta a imagen)
 ┃ ✦ .toimg (responde a un sticker)
 ┃ ✦ .hola @persona
@@ -135,6 +137,49 @@ export async function handleMessage(sock, msg) {
     const options = argumentText.split('|').map(x => x.trim()).filter(Boolean)
     if (options.length < 2) return reply('Escribe al menos dos opciones separadas por |.\\nEjemplo: .elegir pizza | tacos | torta')
     return reply('🎯 Yo elijo: *' + options[Math.floor(Math.random() * options.length)] + '*')
+  }
+
+  if (cmd === 'sa') {
+    const context = msg.message.extendedTextMessage?.contextInfo
+    const quoted = context?.quotedMessage
+    const findVideo = content => {
+      let current = content
+      for (let depth = 0; current && depth < 5; depth++) {
+        if (current.videoMessage) return current.videoMessage
+        const wrapper = current.ephemeralMessage || current.documentWithCaptionMessage || current.associatedChildMessage
+        current = wrapper?.message
+      }
+      return null
+    }
+    const videoMessage = msg.message.videoMessage || findVideo(quoted)
+    if (videoMessage) {
+      const videoEnvelope = msg.message.videoMessage
+        ? msg
+        : {
+            key: {
+              ...msg.key,
+              id: context?.stanzaId || msg.key.id,
+              participant: context?.participant || msg.key.participant,
+              fromMe: false
+            },
+            message: quoted
+          }
+      try {
+        await createVideoSoundSticker(sock, videoEnvelope, videoMessage)
+        return
+      } catch (error) {
+        console.error('Error creando sticker con audio:', error?.message || error)
+        return reply('😿 No pude crear el sticker con sonido. Comprueba que el video tenga audio y que FFmpeg esté disponible.')
+      }
+    }
+    const hasQuotedMedia = quoted && (quoted.imageMessage || quoted.audioMessage || quoted.stickerMessage || quoted.documentMessage)
+    if (hasQuotedMedia) return reply('🎬 Responde a un video para crear un sticker con su sonido. Las imágenes y audios no se convierten con este modo.')
+    try {
+      return await sendRandomSoundEffect(sock, jid, msg)
+    } catch (error) {
+      console.error('Error generando efecto de sonido:', error?.message || error)
+      return reply('🔊 No pude generar el efecto de sonido. Revisa que FFmpeg esté disponible.')
+    }
   }
 
   if (cmd === 'sticker' || cmd === 's') {

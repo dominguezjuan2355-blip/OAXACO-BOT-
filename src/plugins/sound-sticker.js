@@ -1,0 +1,179 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { mkdtemp, readFile, rm, writeFile, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import pino from 'pino'
+import ffmpegPath from 'ffmpeg-static'
+import {
+  downloadMediaMessage,
+  prepareWAMessageMedia,
+  generateWAMessageFromContent,
+  proto
+} from '@whiskeysockets/baileys'
+
+const execFileAsync = promisify(execFile)
+const AUDIO_MIMETYPE = 'audio/ogg; codecs=opus'
+const STICKER_AUDIO_FIELD_TAG = (26 << 3) | 2
+const pendingAudio = new Map()
+const PATCHED = Symbol.for('oaxaco.sound-sticker-patch')
+const MAX_SECONDS = 25
+const MAX_STICKER_BYTES = 500 * 1024
+
+function keyOf(hash) {
+  return Buffer.from(hash).toString('base64')
+}
+
+function attachAudio(hash, encodedAudio) {
+  const key = keyOf(hash)
+  pendingAudio.set(key, { encodedAudio, expires: Date.now() + 60 * 60 * 1000 })
+}
+
+function installStickerAudioPatch() {
+  const encoder = proto.Message.StickerMessage
+  if (encoder.encode[PATCHED]) return
+  const original = encoder.encode
+  const patched = function (message, writer) {
+    const result = original.call(this, message, writer)
+    try {
+      if (message?.fileSha256) {
+        const entry = pendingAudio.get(keyOf(message.fileSha256))
+        if (entry && entry.expires > Date.now()) result.uint32(STICKER_AUDIO_FIELD_TAG).bytes(entry.encodedAudio)
+        else if (entry) pendingAudio.delete(keyOf(message.fileSha256))
+      }
+    } catch (error) {
+      console.error('No se pudo adjuntar el audio al sticker:', error?.message || error)
+    }
+    return result
+  }
+  patched[PATCHED] = true
+  encoder.encode = patched
+}
+installStickerAudioPatch()
+
+async function runFfmpeg(args) {
+  if (!ffmpegPath) throw new Error('No se encontró el binario de FFmpeg')
+  await execFileAsync(ffmpegPath, ['-hide_banner', '-loglevel', 'error', '-y', ...args], {
+    timeout: 120000,
+    maxBuffer: 8 * 1024 * 1024
+  })
+}
+
+function ownJid(sock, jid) {
+  return jid.endsWith('@lid') && sock.user?.lid ? sock.user.lid : sock.user?.id
+}
+
+async function upload(sock, media) {
+  return prepareWAMessageMedia(media, { upload: sock.waUploadToServer })
+}
+
+function waveform() {
+  return Uint8Array.from({ length: 64 }, (_, i) => 28 + ((i * 19) % 68))
+}
+
+export async function createVideoSoundSticker(sock, message, videoMessage) {
+  const jid = message.key.remoteJid
+  const declaredDuration = Number(videoMessage.seconds) || MAX_SECONDS
+  const duration = Math.min(MAX_SECONDS, Math.max(1, declaredDuration))
+  const dir = await mkdtemp(path.join(tmpdir(), 'oaxaco-sound-sticker-'))
+  const input = path.join(dir, 'input-video')
+  const webp = path.join(dir, 'sticker.webp')
+  const ogg = path.join(dir, 'audio.ogg')
+  try {
+    const data = await downloadMediaMessage(message, 'buffer', {}, {
+      logger: pino({ level: 'silent' }),
+      reuploadRequest: sock.updateMediaMessage
+    })
+    if (!Buffer.isBuffer(data) || !data.length || data.length > 64 * 1024 * 1024) {
+      throw new Error('El video está vacío o supera 64 MB')
+    }
+    await writeFile(input, data)
+
+    let converted = false
+    for (const preset of [{ fps: 12, quality: 48 }, { fps: 10, quality: 35 }, { fps: 8, quality: 25 }, { fps: 6, quality: 18 }]) {
+      await runFfmpeg([
+        '-t', String(duration), '-i', input, '-an',
+        '-vf', `fps=${preset.fps},scale=512:512:force_original_aspect_ratio=decrease,format=rgba,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000`,
+        '-c:v', 'libwebp', '-lossless', '0', '-q:v', String(preset.quality),
+        '-compression_level', '4', '-loop', '0', webp
+      ])
+      if ((await stat(webp)).size <= MAX_STICKER_BYTES) {
+        converted = true
+        break
+      }
+    }
+    if (!converted) throw new Error('El video no pudo reducirse al límite de tamaño del sticker')
+
+    await runFfmpeg([
+      '-i', input, '-t', String(duration), '-vn', '-map', '0:a:0',
+      '-af', `aresample=48000:first_pts=0,apad=whole_dur=${duration}`,
+      '-ac', '1', '-c:a', 'libopus', '-b:a', '32k', '-ar', '48000',
+      '-map_metadata', '-1', ogg
+    ])
+    const audioBytes = await readFile(ogg)
+    const stickerBytes = await readFile(webp)
+    const seconds = Math.max(1, Math.ceil(duration))
+
+    const uploadedAudio = await upload(sock, { audio: audioBytes, mimetype: AUDIO_MIMETYPE, seconds })
+    const uploadedSticker = await upload(sock, { sticker: stickerBytes, isAnimated: true })
+    const audio = uploadedAudio.audioMessage
+    const audioMessageBytes = proto.Message.AudioMessage.encode(proto.Message.AudioMessage.create({
+      url: audio.url,
+      mimetype: AUDIO_MIMETYPE,
+      fileSha256: audio.fileSha256,
+      fileLength: audio.fileLength,
+      seconds,
+      ptt: true,
+      mediaKey: audio.mediaKey,
+      fileEncSha256: audio.fileEncSha256,
+      directPath: audio.directPath,
+      mediaKeyTimestamp: audio.mediaKeyTimestamp || Math.floor(Date.now() / 1000),
+      waveform: waveform()
+    })).finish()
+
+    const sticker = uploadedSticker.stickerMessage
+    sticker.isAnimated = true
+    sticker.width = 512
+    sticker.height = 512
+    attachAudio(sticker.fileSha256, audioMessageBytes)
+
+    const outgoing = generateWAMessageFromContent(jid, { stickerMessage: sticker }, {
+      quoted: message,
+      userJid: ownJid(sock, jid)
+    })
+    await sock.relayMessage(jid, outgoing.message, { messageId: outgoing.key.id })
+    return outgoing
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+const soundEffects = [
+  { hz: 440, seconds: 0.55, filter: 'afade=t=out:st=0.30:d=0.25' },
+  { hz: 660, seconds: 0.70, filter: 'tremolo=f=12:d=0.8,afade=t=out:st=0.45:d=0.25' },
+  { hz: 880, seconds: 0.42, filter: 'afade=t=out:st=0.18:d=0.24' },
+  { hz: 330, seconds: 0.85, filter: 'vibrato=f=7:d=0.6,afade=t=out:st=0.55:d=0.30' },
+  { hz: 990, seconds: 0.60, filter: 'tremolo=f=18:d=0.7,afade=t=out:st=0.35:d=0.25' },
+  { hz: 520, seconds: 0.95, filter: 'chorus=0.5:0.9:50|60:0.4|0.3:0.25|0.4,afade=t=out:st=0.65:d=0.30' }
+]
+
+export async function sendRandomSoundEffect(sock, jid, quoted) {
+  const effect = soundEffects[Math.floor(Math.random() * soundEffects.length)]
+  const dir = await mkdtemp(path.join(tmpdir(), 'oaxaco-sa-effect-'))
+  const output = path.join(dir, 'effect.ogg')
+  try {
+    await runFfmpeg([
+      '-f', 'lavfi', '-i', `sine=frequency=${effect.hz}:duration=${effect.seconds}`,
+      '-af', effect.filter, '-c:a', 'libopus', '-b:a', '48k', '-ar', '48000', '-ac', '1', output
+    ])
+    const audio = await readFile(output)
+    return sock.sendMessage(jid, {
+      audio,
+      mimetype: AUDIO_MIMETYPE,
+      ptt: true,
+      seconds: Math.ceil(effect.seconds)
+    }, { quoted })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
