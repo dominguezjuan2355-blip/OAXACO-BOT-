@@ -5,10 +5,12 @@ import pino from 'pino'
 import { handleMessage } from './src/handler.js'
 import { handleMediaSearch } from './src/plugins/media-search.js'
 import { handleYoutubeDownload } from './src/plugins/youtube-download.js'
+import { handleSubBotCommand, loadSubBots } from './src/plugins/subbots.js'
 
 const logger = pino({ level: 'silent' })
 const sessions = './OaxacoSessions'
 let starting = false
+let subBotsLoaded = false
 
 async function startBot() {
   if (starting) return
@@ -34,6 +36,8 @@ async function startBot() {
       if (type !== 'notify') return
       for (const message of messages) {
         try {
+          const subBotCommandHandled = await handleSubBotCommand(sock, message)
+          if (subBotCommandHandled) continue
           const youtubeHandled = await handleYoutubeDownload(sock, message)
           const handled = youtubeHandled || await handleMediaSearch(sock, message)
           if (!handled) await handleMessage(sock, message)
@@ -59,7 +63,13 @@ async function startBot() {
         }
       }
 
-      if (connection === 'open') console.log('OAXACO BOT conectado.')
+      if (connection === 'open') {
+        console.log('OAXACO BOT conectado.')
+        if (!subBotsLoaded) {
+          subBotsLoaded = true
+          loadSubBots(sock).catch(error => console.error('No se pudieron cargar los subbots:', error?.message || error))
+        }
+      }
       if (connection === 'close') {
         const status = new Boom(lastDisconnect?.error)?.output?.statusCode
         starting = false
