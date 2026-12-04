@@ -103,7 +103,11 @@ const chistes = [
 
 const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .menu
-┃ ✦ .pin (fijar mensaje respondido)\n┃ ✦ .unpin (desfijar mensaje respondido)\n┃ ✦ .play canción/artista (buscar música)\n┃ ✦ .play2 título (buscar video)\n┃ ✦ .ping
+┃ ✦ .pin (fijar mensaje respondido)
+┃ ✦ .unpin (desfijar mensaje respondido)
+┃ ✦ .play canción/artista (buscar música)
+┃ ✦ .play2 título (buscar video)
+┃ ✦ .ping
 ┃ ✦ .uptime
 ┃
 ┃ 🎲 DIVERSIÓN
@@ -136,7 +140,10 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ 👥 GRUPOS
 ┃ ✦ .infogrupo
 ┃ ✦ .admins
-┃ ✦ .setname nombre (cambiar nombre)\n┃ ✦ .setdesc texto (cambiar descripción)\n┃ ✦ .antilink on/off (enlaces de invitación)\n┃ ✦ .linkgrupo
+┃ ✦ .setname nombre (cambiar nombre)
+┃ ✦ .setdesc texto (cambiar descripción)
+┃ ✦ .antilink on/off (enlaces de invitación)
+┃ ✦ .linkgrupo
 ┃ ✦ .id
 ┃ ✦ .userinfo @persona
 ┃ ✦ .encuesta pregunta | opción1 | opción2
