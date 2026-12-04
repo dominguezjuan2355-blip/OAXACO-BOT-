@@ -645,32 +645,50 @@ export async function handleMessage(sock, msg) {
     if (!isGroup) return reply('💞 Este comando funciona en grupos.')
     try {
       const metadata = await sock.groupMetadata(jid)
-      const mentions = msg.message.extendedTextMessage?.contextInfo?.mentionedJid || []
-      let pair = mentions.slice(0, 2).map(normalizeJid)
-      if (pair.length === 1) pair.unshift(normalizeJid(msg.key.participant || ''))
-      if (pair.length < 2) {
-        const pool = (metadata.participants || [])
-          .map(p => normalizeJid(p.id))
-          .filter(id => id && id !== normalizeJid(sock.user?.id || ''))
-        if (pool.length < 2) return reply('No hay suficientes participantes para el ship.')
-        pair = pool.sort(() => Math.random() - 0.5).slice(0, 2)
+      const mentioned = (msg.message.extendedTextMessage?.contextInfo?.mentionedJid || []).map(normalizeJid)
+      const pool = (metadata.participants || [])
+        .map(p => normalizeJid(p.id))
+        .filter(id => id && id !== normalizeJid(sock.user?.id || ''))
+      const shuffle = values => {
+        const copy = [...values]
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1))
+          ;[copy[i], copy[j]] = [copy[j], copy[i]]
+        }
+        return copy
       }
-      if (pair[0] === pair[1]) return reply('😂 No puedes hacer ship contigo mismo. Busca cómplice.')
-      const percent = 50 + Math.floor(Math.random() * 51)
-      const bars = '💗'.repeat(Math.round(percent / 10)) + '🤍'.repeat(10 - Math.round(percent / 10))
-      const messages = [
-        'El comité de chismes ya hizo sus cálculos. 😂',
-        'No es oficial, pero el algoritmo anda de metiche. 👀',
-        'La química la decide el azar, no nos demanden. 🌵',
-        'Cupido pidió vacaciones, así que me tocó trabajar. 🏹'
-      ]
-      const caption = '💞 *SHIP DEL GRUPO*\n\n@' + pair[0].split('@')[0] + '  ×  @' + pair[1].split('@')[0] +
-        '\n\n' + bars + '\n*Compatibilidad ficticia: ' + percent + '%*\n\n' +
-        messages[Math.floor(Math.random() * messages.length)] + '\n_Solo por diversión; el porcentaje es aleatorio._'
-      return sock.sendMessage(jid, { text: caption, mentions: pair }, { quoted: msg })
+      if (cmd === 'ship' || cmd === 'pareja') {
+        let pair = mentioned.slice(0, 2)
+        if (pair.length === 1) pair.unshift(normalizeJid(msg.key.participant || ''))
+        if (pair.length < 2) pair = shuffle(pool).slice(0, 2)
+        if (pair.length < 2) return reply('No hay suficientes participantes para el ship.')
+        if (pair[0] === pair[1]) return reply('😂 No puedes hacer ship contigo mismo. Busca cómplice.')
+        const percent = 50 + Math.floor(Math.random() * 51)
+        const bars = '💗'.repeat(Math.round(percent / 10)) + '🤍'.repeat(10 - Math.round(percent / 10))
+        const messages = [
+          'El comité de chismes ya hizo sus cálculos. 😂',
+          'No es oficial, pero el algoritmo anda de metiche. 👀',
+          'La química la decide el azar, no nos demanden. 🌵',
+          'Cupido pidió vacaciones, así que me tocó trabajar. 🏹'
+        ]
+        const caption = '💞 *SHIP DEL GRUPO*\\n\\n@' + pair[0].split('@')[0] + '  ×  @' + pair[1].split('@')[0] +
+          '\\n\\n' + bars + '\\n*Compatibilidad ficticia: ' + percent + '%*\\n\\n' +
+          messages[Math.floor(Math.random() * messages.length)] + '\\n_Solo por diversión; el porcentaje es aleatorio._'
+        return sock.sendMessage(jid, { text: caption, mentions: pair }, { quoted: msg })
+      }
+      const selected = shuffle(pool).slice(0, Math.min(6, pool.length - (pool.length % 2)))
+      if (selected.length < 2) return reply('No hay suficientes participantes para formar parejas.')
+      const lines = []
+      for (let i = 0; i < selected.length; i += 2) {
+        const percent = 20 + Math.floor(Math.random() * 81)
+        lines.push('💞 @' + selected[i].split('@')[0] + ' × @' + selected[i + 1].split('@')[0] + ' — *' + percent + '%*')
+      }
+      const caption = '💘 *FORMANDO PAREJAS*\\n\\n' + lines.join('\\n') +
+        '\\n\\n😂 El comité de chismes no se hace responsable de los resultados.\\n_Por diversión; porcentajes aleatorios._'
+      return sock.sendMessage(jid, { text: caption, mentions: selected }, { quoted: msg })
     } catch (error) {
-      console.error('Error en .ship:', error?.message || error)
-      return reply('No pude armar el ship ahora. Inténtalo otra vez.')
+      console.error('Error en parejas:', error?.message || error)
+      return reply('No pude armar las parejas ahora. Inténtalo otra vez.')
     }
   }
 
