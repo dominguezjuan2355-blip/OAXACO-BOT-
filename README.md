@@ -13,9 +13,9 @@ Bot de WhatsApp con temática de Oaxaca y anime.
 1. Instala las dependencias con `npm install`.
 2. Copia `.env.example` a `.env`.
 3. En `.env`, configura `BOT_NUMBER` con tu número en formato internacional, solo dígitos y sin el signo +.
-4. Ejecuta `npm run check` para revisar sintaxis.
-5. Ejecuta `npm start`.
-6. Si aparece el código de vinculación, introdúcelo en WhatsApp desde **Dispositivos vinculados → Vincular dispositivo → Vincular con número de teléfono**.
+4. Configura `BOT_OWNER` en `.env` con tu número personal de WhatsApp en formato internacional, solo dígitos (no es el número del bot).\n5. Ejecuta `npm run check` para revisar sintaxis.
+6. Ejecuta `npm start`.
+7. Si aparece el código de vinculación, introdúcelo en WhatsApp desde **Dispositivos vinculados → Vincular dispositivo → Vincular con número de teléfono**.
 
 No compartas el código de vinculación ni la carpeta `OaxacoSessions`.
 
@@ -25,7 +25,7 @@ No compartas el código de vinculación ni la carpeta `OaxacoSessions`.
 - Imágenes y stickers: `.pin` / `.img` / `.imagen` buscan imágenes en Pinterest y envían hasta 5 resultados agrupados en un solo álbum de WhatsApp cuando hay al menos dos imágenes. `.sticker`, `.toimg`, `.sa`.
 - Audio y video: `.play` / `.audio` buscan canciones y comparten enlaces oficiales o grabaciones abiertas; `.play2` / `.video` busca videos libres. `.ytmp3` y `.ytmp4` descargan enlaces de YouTube solo cuando el video declara licencia Creative Commons, con límites de 15 minutos y tamaño.
 - Redes sociales: `.tiktok` / `.tt`, `.instagram` / `.ig` / `.reel` y `.facebook` / `.fb` / `.fbdl` procesan enlaces públicos compatibles y envían el medio al chat. `.play2` / `.video` buscan y envían videos MP4/WebM de licencia abierta desde Wikimedia Commons; también aceptan enlaces directos autorizados.
-- IA conversacional: pendiente de integrar un proveedor verificado y compatible con la audiencia del bot.
+- Subbots: `.addbot 521XXXXXXXXXX` vincula un número secundario por código; `.subbots` muestra todos y su estado; `.botprimario 1` elige el subbot principal o `.botprimario main` devuelve el rol a OAXACO BOT. Requiere configurar `BOT_OWNER` en `.env`.
 - Diversión: `.top [1-10] categoría`, `.topg`, `.topguapos`, `.topguapas`, `.topcrush`, `.topmemes`, `.8ball`, `.moneda`, `.dado`, `.elegir`, `.chiste`, `.meme`, `.ppt`, `.trivia`, `.responder`, `.adivina`, `.acertijo`, `.solucion`, `.cineemoji`, `.cine`, `.verdadfalso`, `.vf`, `.reto`, `.ship`, `.parejas`, `.kiss`, `.love`, `.hug`, `.happy`, `.dance`, `.wave`, `.pat`, `.highfive`, `.choca` y más reacciones anime.
 - Grupo: `.infogrupo`, `.admins`, `.linkgrupo`, `.encuesta`, `.setname`, `.setdesc`, `.cerrar`, `.abrir`, `.promote`, `.demote`, `.kick`, `.mute`, `.unmute`, `.warn`, `.warnings`, `.delwarn`, `.resetwarn`, `.antilink on/off`, `.del`.
 
