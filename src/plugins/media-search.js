@@ -170,35 +170,69 @@ export async function handleMediaSearch(sock, msg) {
         '🍎 Apple Music: https://music.apple.com/search?term=' + search,
         '🟢 Spotify: https://open.spotify.com/search/' + search
       ].join('\n')
-      if (!tracks.length) {
-        await reply('🎵 No encontré la ficha de esa canción. Búscala en servicios oficiales:\n' + officialLinks)
-        return true
-      }
       const first = tracks[0]
       const selected = tracks.filter(item => item.previewUrl).slice(0, 3)
-      await reply('🎵 *RESULTADO DE MÚSICA*\n*' + String(first.trackName || query) + '* — ' +
-        String(first.artistName || 'Artista desconocido') +
-        '\n▶️ Canción completa (si está disponible): ' + (first.trackViewUrl || 'https://music.apple.com/') +
-        '\n\n' + officialLinks +
-        (selected.length ? '\n\nEnvío hasta ' + selected.length + ' vista(s) previa(s).' : '\n\nNo hay vista previa disponible para este resultado.'))
-      for (const track of selected) {
-        try {
-          const { buffer } = await fetchBuffer(track.previewUrl, MAX_AUDIO_BYTES, 'audio/')
-          await sock.sendMessage(jid, {
-            audio: buffer,
-            mimetype: 'audio/mp4',
-            fileName: (track.trackName || 'preview').replace(/[\/:*?"<>|]/g, '').slice(0, 70) + '.m4a',
-            ptt: false,
-            contextInfo: { externalAdReply: {
-              title: String(track.trackName || 'Vista previa').slice(0, 100),
-              body: String(track.artistName || 'Apple Music').slice(0, 100),
-              sourceUrl: track.trackViewUrl || 'https://music.apple.com/'
-            } }
-          }, { quoted: msg })
-        } catch (error) {
-          console.error('No se pudo enviar preview:', error?.message || error)
+      if (selected.length) {
+        await reply('🎵 *RESULTADO DE MÚSICA*\n*' + String(first.trackName || query) + '* — ' +
+          String(first.artistName || 'Artista desconocido') +
+          '\n▶️ Canción completa (si está disponible): ' + (first.trackViewUrl || 'https://music.apple.com/') +
+          '\n\n' + officialLinks +
+          '\n\nEnvío hasta ' + selected.length + ' vista(s) previa(s).')
+        for (const track of selected) {
+          try {
+            const { buffer } = await fetchBuffer(track.previewUrl, MAX_AUDIO_BYTES, 'audio/')
+            await sock.sendMessage(jid, {
+              audio: buffer,
+              mimetype: 'audio/mp4',
+              fileName: (track.trackName || 'preview').replace(/[\\/:*?"<>|]/g, '').slice(0, 70) + '.m4a',
+              ptt: false,
+              contextInfo: { externalAdReply: {
+                title: String(track.trackName || 'Vista previa').slice(0, 100),
+                body: String(track.artistName || 'Apple Music').slice(0, 100),
+                sourceUrl: track.trackViewUrl || 'https://music.apple.com/'
+              } }
+            }, { quoted: msg })
+          } catch (error) {
+            console.error('No se pudo enviar preview:', error?.message || error)
+          }
         }
+        return true
       }
+
+      // If no licensed preview is available, look for a complete open-license audio file.
+      try {
+        const params = {
+          action: 'query',
+          generator: 'search',
+          gsrsearch: query + ' filetype:audio',
+          gsrnamespace: '6',
+          gsrlimit: '10',
+          prop: 'imageinfo',
+          iiprop: 'url|mime|extmetadata'
+        }
+        const commons = await fetchJson(commonsApi(params), 20000)
+        for (const page of Object.values(commons.query?.pages || {})) {
+          const info = page.imageinfo?.[0]
+          if (!info?.url || !/^audio\/(mpeg|ogg|opus|wav|flac)$/i.test(info.mime || '')) continue
+          try {
+            const { buffer, type } = await fetchBuffer(info.url, MAX_AUDIO_BYTES, 'audio/')
+            const license = info.extmetadata?.LicenseShortName?.value?.replace(/<[^>]*>/g, '') || 'Licencia indicada por Wikimedia Commons'
+            await sock.sendMessage(jid, {
+              audio: buffer,
+              mimetype: type,
+              fileName: String(page.title || 'audio').replace(/^File:/, '').slice(0, 90),
+              ptt: false
+            }, { quoted: msg })
+            await reply('🎵 Audio de licencia abierta enviado.\nLicencia: ' + license + '\nFuente: ' + (info.descriptionurl || 'https://commons.wikimedia.org/') + '\n\n' + officialLinks)
+            return true
+          } catch (error) {
+            console.error('No se pudo enviar audio de Commons:', error?.message || error)
+          }
+        }
+      } catch (error) {
+        console.error('Búsqueda de audio libre no disponible:', error?.message || error)
+      }
+      await reply('🎵 No hay vista previa ni audio libre compatible para ese resultado. Puedes escuchar la canción completa en servicios oficiales:\n' + officialLinks)
       return true
     }
 
