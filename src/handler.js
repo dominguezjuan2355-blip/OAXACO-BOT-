@@ -221,13 +221,13 @@ export async function handleMessage(sock, msg) {
 
   if (cmd === 'ping') return reply('🏜️ OAXACO BOT activo.')
 
-  if (cmd === 'play' || cmd === 'play2') {
+  if (cmd === 'play' || cmd === 'audio' || cmd === 'play2' || cmd === 'video') {
     const input = argumentText.trim()
     if (!input) return reply(cmd === 'play'
       ? '🎵 Usa .play canción/artista o pega un enlace directo a un MP3 autorizado.'
       : '🎬 Usa .play2 título o pega un enlace directo a un MP4 autorizado.')
 
-    const isAudio = cmd === 'play'
+    const isAudio = cmd === 'play' || cmd === 'audio'
     const directMedia = /^https:\/\//i.test(input) && /\.(mp3|m4a|ogg|opus|wav|mp4|webm)(?:[?#].*)?$/i.test(input)
     if (directMedia) {
       const isVideo = /\.(mp4|webm)(?:[?#].*)?$/i.test(input)
@@ -260,10 +260,21 @@ export async function handleMessage(sock, msg) {
       : 'https://www.youtube.com/results?search_query=' + query
     return reply((isAudio ? '🎵 *Búsqueda de música*' : '🎬 *Búsqueda de videos*') + '\n' + input + '\n' + url + '\n\nPara enviar un archivo, pega un enlace directo a un MP3/MP4 que tengas permiso de descargar.')
   }
-  if (cmd === 'pin') {
+  if (cmd === 'pin' || cmd === 'img' || cmd === 'imagen' || cmd === 'image') {
     const query = argumentText.trim()
     if (!query) return reply('📌 Escribe qué imagen quieres buscar. Ejemplo: .pin anime Oaxaca')
     try {
+      if (/^https:\/\//i.test(query) && /\\.(png|jpe?g|webp|gif)(?:[?#].*)?$/i.test(query)) {
+        const response = await fetch(query, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'OAXACO-BOT/1.0' } })
+        if (!response.ok) throw new Error('HTTP ' + response.status)
+        const type = response.headers.get('content-type') || ''
+        if (!type.startsWith('image/')) throw new Error('El enlace no contiene una imagen.')
+        const length = Number(response.headers.get('content-length') || 0)
+        if (length > 10 * 1024 * 1024) throw new Error('La imagen supera 10 MB.')
+        const buffer = Buffer.from(await response.arrayBuffer())
+        if (!buffer.length || buffer.length > 10 * 1024 * 1024) throw new Error('La imagen está vacía o supera 10 MB.')
+        return sock.sendMessage(jid, { image: buffer, caption: '🖼️ Imagen enviada por OAXACO BOT' }, { quoted: msg })
+      }
       const endpoint = 'https://id.pinterest.com/resource/BaseSearchResource/get/?source_url=%2Fsearch%2Fpins%2F%3Fq%3D' + encodeURIComponent(query) + '%26rs%3Dtyped&data=' + encodeURIComponent(JSON.stringify({
         options: {
           query,
