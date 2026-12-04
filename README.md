@@ -22,8 +22,9 @@ No compartas el código de vinculación ni la carpeta `OaxacoSessions`.
 ## Comandos principales
 
 - General: `.menu`, `.ping`, `.uptime`, `.id`, `.userinfo`, `.getpp`.
-- Imágenes y stickers: `.pin` / `.img` / `.imagen` envían hasta 4 imágenes de Pixabay si configuras `PIXABAY_API_KEY`; si no, usan Wikimedia Commons. También aceptan un enlace directo de imagen. `.sticker`, `.toimg`, `.sa`.
-- Audio y video: `.play` / `.audio` buscan canciones, comparten enlaces oficiales de YouTube Music, Apple Music y Spotify, y envían hasta 3 vistas previas disponibles de Apple/iTunes (no canciones completas); `.play2` / `.video` conserva la búsqueda de videos y enlaces directos autorizados.
+- Imágenes y stickers: `.pin` / `.img` / `.imagen` buscan imágenes en Pinterest y envían hasta 4 resultados al chat. `.sticker`, `.toimg`, `.sa`.
+- Audio y video: `.play` / `.audio` buscan canciones, comparten enlaces oficiales de YouTube Music, Apple Music y Spotify, y envían hasta 3 vistas previas disponibles de Apple/iTunes (no canciones completas);
+- Redes sociales: `.tiktok` / `.tt` y `.instagram` / `.ig` / `.reel` descargan videos o imágenes de enlaces públicos compatibles y los envían al chat. `.play2` / `.video` conserva la búsqueda de videos y enlaces directos autorizados.
 - IA conversacional: pendiente de integrar un proveedor verificado y compatible con la audiencia del bot.
 - Diversión: `.top [1-10] categoría`, `.topg`, `.topguapos`, `.topguapas`, `.topcrush`, `.topmemes`, `.8ball`, `.moneda`, `.dado`, `.elegir`, `.chiste`, `.meme`, `.ppt`, `.trivia`, `.responder`, `.adivina`, `.acertijo`, `.solucion`, `.cineemoji`, `.cine`, `.verdadfalso`, `.vf`, `.reto`, `.ship`, `.parejas`, `.kiss`, `.love`, `.hug`, `.happy`, `.dance`, `.wave`, `.pat`, `.highfive`, `.choca` y más reacciones anime.
 - Grupo: `.infogrupo`, `.admins`, `.linkgrupo`, `.encuesta`, `.setname`, `.setdesc`, `.cerrar`, `.abrir`, `.promote`, `.demote`, `.kick`, `.mute`, `.unmute`, `.warn`, `.warnings`, `.delwarn`, `.resetwarn`, `.antilink on/off`, `.del`.
@@ -32,7 +33,7 @@ No compartas el código de vinculación ni la carpeta `OaxacoSessions`.
 
 - `.play` / `.audio` comparten enlaces de servicios oficiales para escuchar la canción completa cuando esté disponible y pueden enviar vistas previas de Apple/iTunes (no canciones completas). `.play2` / `.video` muestra búsquedas oficiales y solo envía archivos desde enlaces directos autorizados. Los enlaces directos se validan por extensión, tipo y tamaño.
 - La IA conversacional está pendiente de integrar un proveedor verificado y compatible; el comando `.ia` informa ese estado y no envía mensajes a servicios externos.
-- `.pin` / `.img` / `.imagen` usan Pixabay cuando existe `PIXABAY_API_KEY` y Wikimedia Commons como alternativa sin clave; envían imágenes con atribución o referencia de licencia; también aceptan enlaces directos de imagen.
+- `.pin` / `.img` / `.imagen` buscan imágenes en Pinterest y envían hasta 4 resultados; también aceptan enlaces directos de imagen.
 - `.mute` es una moderación del bot: elimina mensajes de la persona silenciada mientras el bot está conectado.
 - `.sa` sin video genera un efecto de sonido. Al responder a un video, intenta crear un sticker animado con el audio del video (máximo 25 segundos). El sticker con audio usa un formato no oficial de WhatsApp y puede no ser compatible con todos los clientes.
 - Los módulos heredados de `modules/` son archivos de referencia y no todos están conectados al manejador principal.
