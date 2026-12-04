@@ -15,7 +15,7 @@ const consejos = [
   'Un error no te define; lo importante es qué haces después.'
 ]
 
-const partidas = new Map()
+const partidas = new Map()\nconst juegosExtra = new Map()
 const aiHistory = new Map()
 
 const mutedMembers = new Set()
@@ -125,7 +125,7 @@ const menu = [
   '┃ ✦ .kiss / .love / .hug / .abrazo',
   '┃ ✦ .dance / .wave / .pat',
   '┃ ✦ .ppt piedra | papel | tijera',
-  '┃ ✦ .trivia / .responder / .adivina',
+  '┃ ✦ .trivia / .responder / .adivina',\n  '┃ ✦ .acertijo / .solucion / .cineemoji / .cine',\n  '┃ ✦ .verdadfalso / .vf respuesta',\n  '┃ ✦ .buenosdias / .noches / .jaja',
   '┃',
   '┃ 👥 GRUPOS',
   '┃ ✦ .infogrupo / .admins / .linkgrupo / .id',
@@ -436,7 +436,7 @@ export async function handleMessage(sock, msg) {
     llorar: { emoji: '😭', label: 'está llorando', urls: ['https://media.tenor.com/j_jAo-neywoAAAPo/marin-crying-marin-kitagawa.mp4', 'https://media.tenor.com/PYOMyiz9VckAAAPo/sad-anime-boy-crying.mp4'] },
     reir: { emoji: '🤣', label: 'se está riendo', urls: ['https://media.tenor.com/nqTDeAS9sL8AAAPo/fairy-tail-natsu.mp4', 'https://media.tenor.com/BP9vMzwRSZwAAAPo/laughing-lol.mp4'] },
     enojado: { emoji: '😡', label: 'está enojado', urls: ['https://media.tenor.com/tx3x8ANgbBwAAAPo/the-dreaming-boy-is-a-realist-yumemiru-danshi.mp4', 'https://media.tenor.com/pbqNBWOx6xUAAAPo/annoyed-anime-girl-annoyed.mp4'] },
-    cafe: { emoji: '☕', label: 'se está tomando un cafecito', urls: ['https://media.tenor.com/MpCcg8u5LlAAAAPo/yui-hirasawa-k-on.mp4', 'https://media.tenor.com/Ny0Es5mpN5MAAAPo/coffee-ashita-no-joe.mp4', 'https://media.tenor.com/-FuVAsEDlZcAAAPo/aesthetic-coffee.mp4'] }
+    cafe: { emoji: '☕', label: 'se está tomando un cafecito', urls: ['https://media.tenor.com/MpCcg8u5LlAAAAPo/yui-hirasawa-k-on.mp4', 'https://media.tenor.com/Ny0Es5mpN5MAAAPo/coffee-ashita-no-joe.mp4', 'https://media.tenor.com/-FuVAsEDlZcAAAPo/aesthetic-coffee.mp4'] },\n    angry: { emoji: '😤', label: 'anda de malas', urls: ['https://media.tenor.com/tx3x8ANgbBwAAAPo/the-dreaming-boy-is-a-realist-yumemiru-danshi.mp4'] },\n    cry: { emoji: '😭', label: 'anda llorando', urls: ['https://media.tenor.com/j_jAo-neywoAAAPo/marin-crying-marin-kitagawa.mp4'] },\n    sad: { emoji: '🥺', label: 'anda triste', urls: ['https://media.tenor.com/YS2hbVD4hGIAAAPo/anime-noragami.mp4'] },\n    laugh: { emoji: '🤣', label: 'se está muriendo de risa', urls: ['https://media.tenor.com/nqTDeAS9sL8AAAPo/fairy-tail-natsu.mp4'] },\n    buenosdias: { emoji: '🌞', label: 'te desea buenos días', urls: ['https://media.tenor.com/UuGHB-dCG_gAAAPo/konata-happy.mp4'] },\n    noches: { emoji: '🌙', label: 'te desea buenas noches', urls: ['https://media.tenor.com/YS2hbVD4hGIAAAPo/anime-noragami.mp4'] },\n    jaja: { emoji: '😂', label: 'no puede parar de reír', urls: ['https://media.tenor.com/BP9vMzwRSZwAAAPo/laughing-lol.mp4'] }
   }
   if (Object.hasOwn(animeReactions, cmd)) {
     const reaction = animeReactions[cmd]
@@ -449,6 +449,89 @@ export async function handleMessage(sock, msg) {
       gifPlayback: true, caption, mentions: [subject]
     }, { quoted: msg })
   }
+  const gameKey = jid + ':' + (msg.key.participant || jid)
+  const normalizeAnswer = value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-zA-Z0-9 ]/g, '').trim().toLowerCase()
+
+  if (cmd === 'acertijo') {
+    const riddles = [
+      { q: 'Si me nombras, desaparezco. ¿Qué soy?', a: ['silencio', 'el silencio'] },
+      { q: 'Tengo ciudades pero no casas, montañas pero no árboles y ríos sin agua. ¿Qué soy?', a: ['mapa', 'un mapa', 'el mapa'] },
+      { q: 'Cuanto más hay, menos ves. ¿Qué soy?', a: ['oscuridad', 'la oscuridad'] },
+      { q: 'Tengo muchos dientes, pero no puedo morder. ¿Qué soy?', a: ['peine', 'un peine', 'el peine'] },
+      { q: 'Te pertenece, pero los demás lo usan más que tú. ¿Qué es?', a: ['tu nombre', 'nombre'] },
+      { q: 'Puedo viajar por todo el mundo sin salir de una esquina. ¿Qué soy?', a: ['sello', 'un sello', 'estampilla'] }
+    ]
+    const riddle = riddles[Math.floor(Math.random() * riddles.length)]
+    juegosExtra.set(gameKey, { type: 'riddle', answers: riddle.a, attempts: 3, question: riddle.q })
+    return reply('🧩 *ACERTIJO*\\n' + riddle.q + '\\n\\nResponde con *.solucion tu respuesta*. Tienes 3 intentos.')
+  }
+
+  if (cmd === 'solucion') {
+    const game = juegosExtra.get(gameKey)
+    if (!game || game.type !== 'riddle') return reply('Primero inicia con .acertijo')
+    if (game.answers.includes(normalizeAnswer(argumentText))) {
+      juegosExtra.delete(gameKey)
+      return reply('🎉 ¡Correcto! Hasta el acertijo se rindió contigo 😂')
+    }
+    game.attempts--
+    if (game.attempts <= 0) {
+      juegosExtra.delete(gameKey)
+      return reply('❌ Se acabaron los intentos. La respuesta era: *' + game.answers[0] + '*')
+    }
+    return reply('❌ Nel. Te quedan ' + game.attempts + ' intentos. ¡Piensa, Sherlock! 🕵️')
+  }
+
+  if (cmd === 'cineemoji') {
+    const movies = [
+      { e: '🚢🧊🎻', a: 'titanic' }, { e: '🦁👑🌅', a: 'el rey leon' },
+      { e: '🧙💍🌋', a: 'el señor de los anillos' }, { e: '🧸🤠🚀', a: 'toy story' },
+      { e: '🕷️🕸️🏙️', a: 'spiderman' }, { e: '🦖🏝️🚙', a: 'jurassic park' },
+      { e: '🧊👸❄️', a: 'frozen' }, { e: '👻🚫🏢', a: 'cazafantasmas' }
+    ]
+    const movie = movies[Math.floor(Math.random() * movies.length)]
+    juegosExtra.set(gameKey, { type: 'movie', answer: movie.a, attempts: 3 })
+    return reply('🎬 *ADIVINA LA PELÍCULA*\\n\\n' + movie.e + '\\n\\nResponde con *.cine tu respuesta*. Tienes 3 intentos.')
+  }
+
+  if (cmd === 'cine') {
+    const game = juegosExtra.get(gameKey)
+    if (!game || game.type !== 'movie') return reply('Primero inicia con .cineemoji')
+    if (normalizeAnswer(argumentText) === normalizeAnswer(game.answer)) {
+      juegosExtra.delete(gameKey)
+      return reply('🍿 ¡Correcto! Ya puedes elegir la película.')
+    }
+    game.attempts--
+    if (game.attempts <= 0) {
+      juegosExtra.delete(gameKey)
+      return reply('❌ Se acabaron los intentos. Era *' + game.answer + '*')
+    }
+    return reply('❌ Nope. Te quedan ' + game.attempts + ' intentos.')
+  }
+
+  if (cmd === 'verdadfalso') {
+    const questions = [
+      { q: 'Los pulpos tienen tres corazones.', a: 'verdadero', note: 'Dos bombean sangre a las branquias y uno al resto del cuerpo.' },
+      { q: 'Los plátanos crecen en árboles.', a: 'falso', note: 'La planta del plátano es una hierba gigante.' },
+      { q: 'El sonido viaja más rápido en el agua que en el aire.', a: 'verdadero', note: 'El agua transmite el sonido mucho más rápido que el aire.' },
+      { q: 'La Gran Muralla China se ve claramente desde la Luna a simple vista.', a: 'falso', note: 'Es demasiado estrecha para distinguirse así.' },
+      { q: 'Las mariposas saborean con sus patas.', a: 'verdadero', note: 'Tienen receptores químicos en sus patas.' },
+      { q: 'Los camellos guardan agua en sus jorobas.', a: 'falso', note: 'Almacenan grasa, no depósitos de agua.' },
+      { q: 'La Antártida es un desierto.', a: 'verdadero', note: 'Es un desierto polar por sus bajas precipitaciones.' }
+    ]
+    const q = questions[Math.floor(Math.random() * questions.length)]
+    juegosExtra.set(gameKey, { type: 'tf', answer: q.a, note: q.note })
+    return reply('🧠 *¿VERDADERO O FALSO?*\\n' + q.q + '\\n\\nResponde con *.vf verdadero* o *.vf falso*.')
+  }
+
+  if (cmd === 'vf') {
+    const game = juegosExtra.get(gameKey)
+    if (!game || game.type !== 'tf') return reply('Primero inicia con .verdadfalso')
+    const answer = normalizeAnswer(argumentText)
+    if (!['verdadero', 'falso'].includes(answer)) return reply('Responde únicamente: .vf verdadero  o  .vf falso')
+    juegosExtra.delete(gameKey)
+    return reply((answer === game.answer ? '✅ ¡Correcto!' : '❌ Incorrecto.') + '\\n' + game.note)
+  }
+
   if (cmd === 'ppt' || cmd === 'piedrapapeltijera') {
     const user = argumentText.toLowerCase().trim()
     const choices = ['piedra', 'papel', 'tijera']
