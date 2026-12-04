@@ -1,6 +1,7 @@
 node_modules/
 .env
 OaxacoSessions/
+SubBotSessions/
 sessions/
 EllenSessions/
 *.db
@@ -8,4 +9,4 @@ EllenSessions/
 *.db-wal
 tmp/
 temp/
-SubBotSessions/\ndata/subbots.json\n
+data/subbots.json
