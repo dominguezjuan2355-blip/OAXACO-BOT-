@@ -41,6 +41,28 @@ async function saveMutedMembers() {
 
 const normalizeJid = value => String(value || '').replace(/:\\d+@/, '@')
 
+const warnFile = './data/warnings.json'
+let warnData = {}
+let warnDataReady = false
+
+async function loadWarnings() {
+  if (warnDataReady) return
+  warnDataReady = true
+  try {
+    const saved = JSON.parse(await readFile(warnFile, 'utf8'))
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) warnData = saved
+  } catch (error) {
+    if (error?.code !== 'ENOENT') console.error('No se pudo leer el registro de advertencias:', error?.message || error)
+  }
+}
+
+async function saveWarnings() {
+  await mkdir('./data', { recursive: true })
+  const temp = warnFile + '.tmp'
+  await writeFile(temp, JSON.stringify(warnData, null, 2))
+  await rename(temp, warnFile)
+}
+
 const preguntas = [
   { q: '¿Cuál es la capital de Oaxaca?', a: 'oaxaca de juarez', hint: 'Empieza con Oaxaca.' },
   { q: '¿Cuántos lados tiene un hexágono?', a: '6', hint: 'Es un número par.' },
@@ -101,6 +123,8 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .cerrar / .abrir (solo admins)
 ┃ ✦ .kick @persona (expulsar)
 ┃ ✦ .mute / .unmute @persona
+┃ ✦ .warn @persona [motivo]
+┃ ✦ .warnings @persona / .delwarn @persona / .resetwarn @persona
 ╰━━━━━━━━━━━━━━━━━━╯
 🌺 Prefijo: ${prefix}`
 
@@ -398,7 +422,7 @@ export async function handleMessage(sock, msg) {
     return reply('👤 *USUARIO*\\n🆔 ' + target + '\\n🛡️ Administrador: ' + adminText, { mentions: [target] })
   }
 
-  if (['promote', 'demote', 'cerrar', 'abrir', 'kick', 'mute', 'unmute'].includes(cmd)) {
+  if (['promote', 'demote', 'cerrar', 'abrir', 'kick', 'mute', 'unmute', 'warn', 'warnings', 'delwarn', 'resetwarn'].includes(cmd)) {
     if (!isGroup) return reply('Este comando solo funciona en grupos.')
     try {
       const metadata = await sock.groupMetadata(jid)
@@ -420,6 +444,42 @@ export async function handleMessage(sock, msg) {
       const member = metadata.participants?.find(p => normalizeJid(p.id) === normalizedTarget)
       if (!member) return reply('No encontré a esa persona en el grupo.')
       if (normalizedTarget === botJid) return reply('No puedo cambiar mi propio rol.')
+      if (['warn', 'warnings', 'delwarn', 'resetwarn'].includes(cmd)) {
+        if (member.admin) return reply('No aplicaré advertencias a otro administrador.')
+        await loadWarnings()
+        const warnKey = jid + ':' + normalizedTarget
+        const current = Array.isArray(warnData[warnKey]) ? warnData[warnKey] : []
+        if (cmd === 'warn') {
+          const reason = argumentText.replace(/^@\\d+\\s*/, '').trim() || 'Sin motivo especificado'
+          current.push({ reason: reason.slice(0, 250), by: sender, at: new Date().toISOString() })
+          warnData[warnKey] = current
+          try { await saveWarnings() } catch (error) {
+            current.pop()
+            if (!current.length) delete warnData[warnKey]
+            throw error
+          }
+          const count = current.length
+          return sock.sendMessage(jid, {
+            text: '⚠️ *ADVERTENCIA*\\n👤 @' + normalizedTarget.split('@')[0] + '\\n📌 Motivo: ' + reason.slice(0, 250) + '\\n🔢 Advertencias: ' + count + '/3' + (count >= 3 ? '\\n🚨 Ha llegado a 3 advertencias. Los administradores deben revisar el caso.' : ''),
+            mentions: [member.id]
+          }, { quoted: msg })
+        }
+        if (cmd === 'warnings') {
+          const detail = current.length ? current.map((item, i) => (i + 1) + '. ' + item.reason).join('\\n') : 'Sin advertencias.'
+          return sock.sendMessage(jid, { text: '📋 *ADVERTENCIAS*\\n👤 @' + normalizedTarget.split('@')[0] + '\\n🔢 Total: ' + current.length + '/3\\n' + detail, mentions: [member.id] }, { quoted: msg })
+        }
+        if (!current.length) return reply('Esa persona no tiene advertencias.')
+        if (cmd === 'delwarn') {
+          current.pop()
+          if (current.length) warnData[warnKey] = current
+          else delete warnData[warnKey]
+          await saveWarnings()
+          return reply('✅ Se eliminó la última advertencia.')
+        }
+        delete warnData[warnKey]
+        await saveWarnings()
+        return reply('✅ Se reiniciaron todas las advertencias de esa persona.')
+      }
       if (cmd === 'kick') {
         if (member.admin) return reply('No expulsaré a otro administrador.')
         await sock.groupParticipantsUpdate(jid, [member.id], 'remove')
