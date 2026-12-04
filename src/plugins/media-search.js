@@ -54,15 +54,15 @@ async function fetchSocialMedia(url) {
 export async function handleMediaSearch(sock, msg) {
   const jid = msg.key.remoteJid
   const body = msg.message?.conversation || msg.message?.extendedTextMessage?.text || ''
-  const match = body.match(/^\.(play|audio|play2|video|tiktok|tt|instagram|ig|reels|reel)\s*([\s\S]*)$/i)
+  const match = body.match(/^\.(play|audio|play2|video|tiktok|tt|instagram|ig|reels|reel|facebook|fb|fbdl)\s*([\s\S]*)$/i)
   if (!match) return false
 
   const command = match[1].toLowerCase()
   const query = (match[2] || '').trim()
   const isAudio = command === 'play' || command === 'audio'
   const isVideo = command === 'play2' || command === 'video'
-  const isSocial = ['tiktok', 'tt', 'instagram', 'ig', 'reels', 'reel'].includes(command)
-  const socialPlatform = ['tiktok', 'tt'].includes(command) ? 'tiktok' : 'instagram'
+  const isSocial = ['tiktok', 'tt', 'instagram', 'ig', 'reels', 'reel', 'facebook', 'fb', 'fbdl'].includes(command)
+  const socialPlatform = ['tiktok', 'tt'].includes(command) ? 'tiktok' : ['facebook', 'fb', 'fbdl'].includes(command) ? 'facebook' : 'instagram'
   const isImage = !isAudio && !isVideo && !isSocial
   const reply = text => sock.sendMessage(jid, { text }, { quoted: msg })
 
@@ -72,7 +72,7 @@ export async function handleMediaSearch(sock, msg) {
       : isVideo
         ? '🎬 Escribe el tema del video. Buscaré videos libres o con licencia abierta. Ejemplo: .play2 naturaleza'
         : isSocial
-          ? (socialPlatform === 'tiktok' ? '🎬 Pega el enlace de un TikTok. Ejemplo: .tt https://www.tiktok.com/@usuario/video/...' : '📸 Pega el enlace de un Reel o publicación pública. Ejemplo: .ig https://www.instagram.com/reel/...')
+          ? (socialPlatform === 'tiktok' ? '🎬 Pega el enlace de un TikTok. Ejemplo: .tt https://www.tiktok.com/@usuario/video/...' : socialPlatform === 'facebook' ? '📘 Pega el enlace de un video público de Facebook. Ejemplo: .fb https://www.facebook.com/watch/...' : '📸 Pega el enlace de un Reel o publicación pública. Ejemplo: .ig https://www.instagram.com/reel/...')
           : '📌 Escribe qué imagen quieres. Ejemplo: .pin paisaje de Oaxaca')
     return true
   }
@@ -87,11 +87,11 @@ export async function handleMediaSearch(sock, msg) {
       const host = parsed.hostname.toLowerCase().replace(/^www\./, '')
       const allowed = socialPlatform === 'tiktok'
         ? ['tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com']
-        : ['instagram.com', 'instagr.am']
+        : socialPlatform === 'facebook' ? ['facebook.com', 'fb.watch', 'fb.gg'] : ['instagram.com', 'instagr.am']
       if (!allowed.some(domain => host === domain || host.endsWith('.' + domain))) {
-        throw new Error('El enlace no corresponde a ' + (socialPlatform === 'tiktok' ? 'TikTok.' : 'Instagram.'))
+        throw new Error('El enlace no corresponde a ' + (socialPlatform === 'tiktok' ? 'TikTok.' : socialPlatform === 'facebook' ? 'Facebook.' : 'Instagram.'))
       }
-      await reply('⏳ Procesando enlace de ' + (socialPlatform === 'tiktok' ? 'TikTok' : 'Instagram') + '...')
+      await reply('⏳ Procesando enlace de ' + (socialPlatform === 'tiktok' ? 'TikTok' : socialPlatform === 'facebook' ? 'Facebook' : 'Instagram') + '...')
       const endpoint = 'https://dix.lat/v1/' + socialPlatform + '?url=' + encodeURIComponent(query)
       const result = await fetchJson(endpoint, 30000)
       if (!result?.success || !result?.data) throw new Error('El proveedor no encontró contenido público descargable.')
@@ -102,6 +102,8 @@ export async function handleMediaSearch(sock, msg) {
         ? data.images.slice(0, 8).map(url => ({ url }))
         : socialPlatform === 'instagram' && Array.isArray(data.data)
           ? data.data.slice(0, 8).map(item => ({ url: item.url || item.video || item.image })).filter(item => item.url)
+          : socialPlatform === 'facebook' && Array.isArray(data.data)
+          ? data.data.filter(item => !item.shouldRender && item.url).slice(0, 4).map(item => ({ url: item.url }))
           : [{ url: data.video || data.video_hd || data.video_wm || data.url }].filter(item => item.url)
       let sent = 0
       for (const item of candidates) {
@@ -118,7 +120,7 @@ export async function handleMediaSearch(sock, msg) {
         }
       }
       if (!sent) throw new Error('No se pudo descargar ningún archivo. Puede ser privado, eliminado o no compatible.')
-      await reply('✅ Envié ' + sent + ' archivo(s) de ' + (socialPlatform === 'tiktok' ? 'TikTok.' : 'Instagram.'))
+      await reply('✅ Envié ' + sent + ' archivo(s) de ' + (socialPlatform === 'tiktok' ? 'TikTok.' : socialPlatform === 'facebook' ? 'Facebook.' : 'Instagram.'))
       return true
     }
 
