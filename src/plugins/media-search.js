@@ -235,7 +235,9 @@ export async function handleMediaSearch(sock, msg) {
     console.error('Error en búsqueda multimedia:', error?.message || error)
     await reply(isAudio
       ? '😿 No pude buscar o enviar audios ahora. Inténtalo de nuevo en un momento.'
-      : '😿 No pude buscar o enviar imágenes ahora. Inténtalo de nuevo en un momento.')
+      : isSocial
+        ? '😿 No pude procesar ese enlace. Comprueba que sea público y vuelve a intentarlo.'
+        : '😿 No pude buscar o enviar imágenes ahora. Inténtalo de nuevo en un momento.')
     return true
   }
 }
