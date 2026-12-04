@@ -22,17 +22,17 @@ No compartas el código de vinculación ni la carpeta `OaxacoSessions`.
 ## Comandos principales
 
 - General: `.menu`, `.ping`, `.uptime`, `.id`, `.userinfo`, `.getpp`.
-- Imágenes y stickers: `.pin` / `.img` / `.imagen` búsqueda o enlace directo, `.sticker`, `.toimg`, `.sa`.
-- Audio y video: `.play` / `.audio` para música y `.play2` / `.video` para videos; aceptan búsquedas y enlaces directos autorizados.
+- Imágenes y stickers: `.pin` / `.img` / `.imagen` envían hasta 4 imágenes encontradas en Wikimedia Commons; también aceptan un enlace directo de imagen. `.sticker`, `.toimg`, `.sa`.
+- Audio y video: `.play` / `.audio` buscan canciones y envían hasta 3 vistas previas disponibles de Apple/iTunes (no canciones completas); `.play2` / `.video` conserva la búsqueda de videos y enlaces directos autorizados.
 - IA conversacional: pendiente de integrar un proveedor verificado y compatible con la audiencia del bot.
 - Diversión: `.top [1-10] categoría`, `.topg`, `.topguapos`, `.topguapas`, `.topcrush`, `.topmemes`, `.8ball`, `.moneda`, `.dado`, `.elegir`, `.chiste`, `.meme`, `.ppt`, `.trivia`, `.responder`, `.adivina`, `.acertijo`, `.solucion`, `.cineemoji`, `.cine`, `.verdadfalso`, `.vf`, `.reto`, `.ship`, `.parejas`, `.kiss`, `.love`, `.hug`, `.happy`, `.dance`, `.wave`, `.pat`, `.highfive`, `.choca` y más reacciones anime.
 - Grupo: `.infogrupo`, `.admins`, `.linkgrupo`, `.encuesta`, `.setname`, `.setdesc`, `.cerrar`, `.abrir`, `.promote`, `.demote`, `.kick`, `.mute`, `.unmute`, `.warn`, `.warnings`, `.delwarn`, `.resetwarn`, `.antilink on/off`, `.del`.
 
 ## Notas importantes
 
-- `.play` / `.audio` y `.play2` / `.video` abren búsquedas oficiales; solo envían archivos desde enlaces directos autorizados. Los enlaces directos se validan por extensión, tipo y tamaño.
+- `.play` / `.audio` envían vistas previas musicales disponibles en iTunes/Apple (duración limitada por el proveedor, no canciones completas). `.play2` / `.video` muestra búsquedas oficiales y solo envía archivos desde enlaces directos autorizados. Los enlaces directos se validan por extensión, tipo y tamaño.
 - La IA conversacional está pendiente de integrar un proveedor verificado y compatible; el comando `.ia` informa ese estado y no envía mensajes a servicios externos.
-- `.pin` / `.img` / `.imagen` consultan Pinterest; también pueden enviar una imagen desde un enlace directo. Pinterest puede limitar o bloquear solicitudes.
+- `.pin` / `.img` / `.imagen` buscan imágenes en Wikimedia Commons y envían los archivos con su referencia de licencia; también aceptan enlaces directos de imagen.
 - `.mute` es una moderación del bot: elimina mensajes de la persona silenciada mientras el bot está conectado.
 - `.sa` sin video genera un efecto de sonido. Al responder a un video, intenta crear un sticker animado con el audio del video (máximo 25 segundos). El sticker con audio usa un formato no oficial de WhatsApp y puede no ser compatible con todos los clientes.
 - Los módulos heredados de `modules/` son archivos de referencia y no todos están conectados al manejador principal.
