@@ -130,7 +130,6 @@ const menu = [
   '┃ ✦ .trivia / .responder / .adivina',
   '┃ ✦ .acertijo / .solucion / .cineemoji / .cine',
   '┃ ✦ .verdadfalso / .vf respuesta',
-  '┃ ✦ .buenosdias / .noches / .jaja',
   '┃',
   '┃ 👥 GRUPOS',
   '┃ ✦ .infogrupo / .admins / .linkgrupo / .id',
@@ -441,7 +440,14 @@ export async function handleMessage(sock, msg) {
     llorar: { emoji: '😭', label: 'está llorando', urls: ['https://media.tenor.com/j_jAo-neywoAAAPo/marin-crying-marin-kitagawa.mp4', 'https://media.tenor.com/PYOMyiz9VckAAAPo/sad-anime-boy-crying.mp4'] },
     reir: { emoji: '🤣', label: 'se está riendo', urls: ['https://media.tenor.com/nqTDeAS9sL8AAAPo/fairy-tail-natsu.mp4', 'https://media.tenor.com/BP9vMzwRSZwAAAPo/laughing-lol.mp4'] },
     enojado: { emoji: '😡', label: 'está enojado', urls: ['https://media.tenor.com/tx3x8ANgbBwAAAPo/the-dreaming-boy-is-a-realist-yumemiru-danshi.mp4', 'https://media.tenor.com/pbqNBWOx6xUAAAPo/annoyed-anime-girl-annoyed.mp4'] },
-    cafe: { emoji: '☕', label: 'se está tomando un cafecito', urls: ['https://media.tenor.com/MpCcg8u5LlAAAAPo/yui-hirasawa-k-on.mp4', 'https://media.tenor.com/Ny0Es5mpN5MAAAPo/coffee-ashita-no-joe.mp4', 'https://media.tenor.com/-FuVAsEDlZcAAAPo/aesthetic-coffee.mp4'] },\n    angry: { emoji: '😤', label: 'anda de malas', urls: ['https://media.tenor.com/tx3x8ANgbBwAAAPo/the-dreaming-boy-is-a-realist-yumemiru-danshi.mp4'] },\n    cry: { emoji: '😭', label: 'anda llorando', urls: ['https://media.tenor.com/j_jAo-neywoAAAPo/marin-crying-marin-kitagawa.mp4'] },\n    sad: { emoji: '🥺', label: 'anda triste', urls: ['https://media.tenor.com/YS2hbVD4hGIAAAPo/anime-noragami.mp4'] },\n    laugh: { emoji: '🤣', label: 'se está muriendo de risa', urls: ['https://media.tenor.com/nqTDeAS9sL8AAAPo/fairy-tail-natsu.mp4'] },\n    buenosdias: { emoji: '🌞', label: 'te desea buenos días', urls: ['https://media.tenor.com/UuGHB-dCG_gAAAPo/konata-happy.mp4'] },\n    noches: { emoji: '🌙', label: 'te desea buenas noches', urls: ['https://media.tenor.com/YS2hbVD4hGIAAAPo/anime-noragami.mp4'] },\n    jaja: { emoji: '😂', label: 'no puede parar de reír', urls: ['https://media.tenor.com/BP9vMzwRSZwAAAPo/laughing-lol.mp4'] }
+    cafe: { emoji: '☕', label: 'se está tomando un cafecito', urls: ['https://media.tenor.com/MpCcg8u5LlAAAAPo/yui-hirasawa-k-on.mp4', 'https://media.tenor.com/Ny0Es5mpN5MAAAPo/coffee-ashita-no-joe.mp4', 'https://media.tenor.com/-FuVAsEDlZcAAAPo/aesthetic-coffee.mp4'] },
+    angry: { emoji: '😤', label: 'anda de malas', urls: ['https://media.tenor.com/tx3x8ANgbBwAAAPo/the-dreaming-boy-is-a-realist-yumemiru-danshi.mp4'] },
+    cry: { emoji: '😭', label: 'anda llorando', urls: ['https://media.tenor.com/j_jAo-neywoAAAPo/marin-crying-marin-kitagawa.mp4'] },
+    sad: { emoji: '🥺', label: 'anda triste', urls: ['https://media.tenor.com/YS2hbVD4hGIAAAPo/anime-noragami.mp4'] },
+    laugh: { emoji: '🤣', label: 'se está muriendo de risa', urls: ['https://media.tenor.com/nqTDeAS9sL8AAAPo/fairy-tail-natsu.mp4'] },
+    buenosdias: { emoji: '🌞', label: 'te desea buenos días', urls: ['https://media.tenor.com/UuGHB-dCG_gAAAPo/konata-happy.mp4'] },
+    noches: { emoji: '🌙', label: 'te desea buenas noches', urls: ['https://media.tenor.com/YS2hbVD4hGIAAAPo/anime-noragami.mp4'] },
+    jaja: { emoji: '😂', label: 'no puede parar de reír', urls: ['https://media.tenor.com/BP9vMzwRSZwAAAPo/laughing-lol.mp4'] }
   }
   if (Object.hasOwn(animeReactions, cmd)) {
     const reaction = animeReactions[cmd]
