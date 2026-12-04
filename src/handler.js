@@ -15,7 +15,8 @@ const consejos = [
   'Un error no te define; lo importante es qué haces después.'
 ]
 
-const partidas = new Map()\nconst juegosExtra = new Map()
+const partidas = new Map()
+const juegosExtra = new Map()
 const aiHistory = new Map()
 
 const mutedMembers = new Set()
@@ -450,7 +451,7 @@ export async function handleMessage(sock, msg) {
     }, { quoted: msg })
   }
   const gameKey = jid + ':' + (msg.key.participant || jid)
-  const normalizeAnswer = value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-zA-Z0-9 ]/g, '').trim().toLowerCase()
+  const normalizeAnswer = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9 ]/g, '').trim().toLowerCase()
 
   if (cmd === 'acertijo') {
     const riddles = [
@@ -463,7 +464,7 @@ export async function handleMessage(sock, msg) {
     ]
     const riddle = riddles[Math.floor(Math.random() * riddles.length)]
     juegosExtra.set(gameKey, { type: 'riddle', answers: riddle.a, attempts: 3, question: riddle.q })
-    return reply('🧩 *ACERTIJO*\\n' + riddle.q + '\\n\\nResponde con *.solucion tu respuesta*. Tienes 3 intentos.')
+    return reply('🧩 *ACERTIJO*\n' + riddle.q + '\n\nResponde con *.solucion tu respuesta*. Tienes 3 intentos.')
   }
 
   if (cmd === 'solucion') {
@@ -490,7 +491,7 @@ export async function handleMessage(sock, msg) {
     ]
     const movie = movies[Math.floor(Math.random() * movies.length)]
     juegosExtra.set(gameKey, { type: 'movie', answer: movie.a, attempts: 3 })
-    return reply('🎬 *ADIVINA LA PELÍCULA*\\n\\n' + movie.e + '\\n\\nResponde con *.cine tu respuesta*. Tienes 3 intentos.')
+    return reply('🎬 *ADIVINA LA PELÍCULA*\n\n' + movie.e + '\n\nResponde con *.cine tu respuesta*. Tienes 3 intentos.')
   }
 
   if (cmd === 'cine') {
@@ -520,7 +521,7 @@ export async function handleMessage(sock, msg) {
     ]
     const q = questions[Math.floor(Math.random() * questions.length)]
     juegosExtra.set(gameKey, { type: 'tf', answer: q.a, note: q.note })
-    return reply('🧠 *¿VERDADERO O FALSO?*\\n' + q.q + '\\n\\nResponde con *.vf verdadero* o *.vf falso*.')
+    return reply('🧠 *¿VERDADERO O FALSO?*\n' + q.q + '\n\nResponde con *.vf verdadero* o *.vf falso*.')
   }
 
   if (cmd === 'vf') {
@@ -529,7 +530,7 @@ export async function handleMessage(sock, msg) {
     const answer = normalizeAnswer(argumentText)
     if (!['verdadero', 'falso'].includes(answer)) return reply('Responde únicamente: .vf verdadero  o  .vf falso')
     juegosExtra.delete(gameKey)
-    return reply((answer === game.answer ? '✅ ¡Correcto!' : '❌ Incorrecto.') + '\\n' + game.note)
+    return reply((answer === game.answer ? '✅ ¡Correcto!' : '❌ Incorrecto.') + '\n' + game.note)
   }
 
   if (cmd === 'ppt' || cmd === 'piedrapapeltijera') {
