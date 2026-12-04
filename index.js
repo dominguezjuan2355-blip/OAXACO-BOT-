@@ -19,7 +19,7 @@ async function startBot() {
       auth: state,
       logger,
       printQRInTerminal: false,
-      browser: Browsers.macOS('Chrome'),
+      browser: Browsers.macOS('Brave'),
       generateHighQualityLinkPreview: true
     })
 
