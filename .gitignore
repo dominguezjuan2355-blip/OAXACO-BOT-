@@ -8,3 +8,4 @@ EllenSessions/
 *.db-wal
 tmp/
 temp/
+SubBotSessions/\ndata/subbots.json\n
