@@ -90,7 +90,7 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
     await writeFile(input, data)
 
     let converted = false
-    for (const preset of [{ fps: 12, quality: 48 }, { fps: 10, quality: 35 }, { fps: 8, quality: 25 }, { fps: 6, quality: 18 }]) {
+    for (const preset of [{ fps: 10, quality: 48 }, { fps: 8, quality: 35 }, { fps: 6, quality: 25 }, { fps: 5, quality: 18 }]) {
       await runFfmpeg([
         '-t', String(duration), '-i', input, '-an',
         '-vf', `fps=${preset.fps},scale=512:512:force_original_aspect_ratio=decrease,format=rgba,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000`,
@@ -154,7 +154,7 @@ const soundEffects = [
   { hz: 880, seconds: 0.42, filter: 'afade=t=out:st=0.18:d=0.24' },
   { hz: 330, seconds: 0.85, filter: 'vibrato=f=7:d=0.6,afade=t=out:st=0.55:d=0.30' },
   { hz: 990, seconds: 0.60, filter: 'tremolo=f=18:d=0.7,afade=t=out:st=0.35:d=0.25' },
-  { hz: 520, seconds: 0.95, filter: 'chorus=0.5:0.9:50|60:0.4|0.3:0.25|0.4,afade=t=out:st=0.65:d=0.30' }
+  { hz: 520, seconds: 0.95, filter: 'aecho=0.8:0.88:60:0.4,afade=t=out:st=0.65:d=0.30' }
 ]
 
 export async function sendRandomSoundEffect(sock, jid, quoted) {
