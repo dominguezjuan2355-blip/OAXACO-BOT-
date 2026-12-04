@@ -176,7 +176,7 @@ export async function handleMessage(sock, msg) {
       return
     }
     await loadAntiLink()
-    if (antiLinkGroups.has(jid) && /chat\\.whatsapp\\.com\\/[\\w-]+/i.test(body)) {
+    if (antiLinkGroups.has(jid) && /chat\.whatsapp\.com\/[\w-]+/i.test(body)) {
       try {
         const metadata = await sock.groupMetadata(jid)
         const sender = metadata.participants?.find(p => normalizeJid(p.id) === senderJid)
