@@ -136,17 +136,17 @@ export async function handleMediaSearch(sock, msg) {
       const pages = Object.values(data.query?.pages || {})
       for (const page of pages) {
         const info = page.imageinfo?.[0]
-        if (!info?.url || !/^video\\/(mp4|webm)$/i.test(info.mime || '')) continue
+        if (!info?.url || !/^video\/(mp4|webm)$/i.test(info.mime || '')) continue
         try {
           const { buffer, type } = await fetchBuffer(info.url, MAX_VIDEO_BYTES, 'video/')
           const license = info.extmetadata?.LicenseShortName?.value?.replace(/<[^>]*>/g, '') || 'Licencia indicada por Wikimedia Commons'
           await sock.sendMessage(jid, {
             video: buffer,
             mimetype: type,
-            caption: '🎬 *VIDEO DE WIKIMEDIA COMMONS*\\n' +
+            caption: '🎬 *VIDEO DE WIKIMEDIA COMMONS*\n' +
               String(page.title || 'Video').replace(/^File:/, '').slice(0, 150) +
-              '\\nLicencia: ' + license +
-              '\\nFuente: ' + (info.descriptionurl || 'https://commons.wikimedia.org/')
+              '\nLicencia: ' + license +
+              '\nFuente: ' + (info.descriptionurl || 'https://commons.wikimedia.org/')
           }, { quoted: msg })
           return true
         } catch (error) {
@@ -187,7 +187,7 @@ export async function handleMediaSearch(sock, msg) {
           await sock.sendMessage(jid, {
             audio: buffer,
             mimetype: 'audio/mp4',
-            fileName: (track.trackName || 'preview').replace(/[\\/:*?"<>|]/g, '').slice(0, 70) + '.m4a',
+            fileName: (track.trackName || 'preview').replace(/[\/:*?"<>|]/g, '').slice(0, 70) + '.m4a',
             ptt: false,
             contextInfo: { externalAdReply: {
               title: String(track.trackName || 'Vista previa').slice(0, 100),
