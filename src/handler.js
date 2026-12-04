@@ -102,60 +102,42 @@ const chistes = [
   '¿Cuál es el colmo de un jardinero? Que siempre lo dejen plantado.'
 ]
 
-const menu = `╭━━〔 🌵 ${botName} 〕━━╮
-┃ ✦ .menu
-┃ ✦ .pin búsqueda (buscar imágenes en Pinterest)
-┃ ✦ .play canción/artista o enlace MP3 autorizado
-┃ ✦ .play2 título o enlace MP4 autorizado
-┃ ✦ .ping
-┃ ✦ .uptime
-┃
-┃ 🎲 DIVERSIÓN
-┃ ✦ .top más guapos
-┃ ✦ .top [1-10] [categoría]
-┃ ✦ .topg [categoría]
-┃ ✦ .8ball <pregunta>
-┃ ✦ .moneda
-┃ ✦ .dado
-┃ ✦ .elegir opción1 | opción2
-┃ ✦ .chiste
-┃ ✦ .meme
-┃ ✦ .sa (efecto aleatorio) / responde a un video
-┃ ✦ .sticker (imagen o respuesta a imagen)
-┃ ✦ .toimg (responde a un sticker)
-┃ ✦ .hola @persona
-┃ ✦ .feliz @persona
-┃ ✦ .triste @persona
-┃ ✦ .llorar @persona
-┃ ✦ .reir @persona
-┃ ✦ .enojado @persona
-┃ ✦ .kiss @persona / .love @persona\n┃ ✦ .dance / .wave / .pat @persona\n┃ ✦ .hug @persona / .abrazo @persona\n┃ ✦ .cafe
-┃ ✦ .ppt piedra | papel | tijera
-┃ ✦ .trivia
-┃ ✦ .responder respuesta
-┃ ✦ .adivina (inicia) / .adivina número
-┃ ✦ .abrazo @persona
-┃ ✦ .consejo
-┃
-┃ 👥 GRUPOS
-┃ ✦ .infogrupo
-┃ ✦ .admins
-┃ ✦ .setname nombre (cambiar nombre)
-┃ ✦ .setdesc texto (cambiar descripción)
-┃ ✦ .antilink on/off (enlaces de invitación)
-┃ ✦ .linkgrupo
-┃ ✦ .id
-┃ ✦ .userinfo @persona\n┃ ✦ .getpp @persona (foto de perfil)
-┃ ✦ .encuesta pregunta | opción1 | opción2
-┃ ✦ .promote @persona (dar admin)
-┃ ✦ .demote @persona (quitar admin)
-┃ ✦ .cerrar / .abrir (solo admins)
-┃ ✦ .del (borrar mensaje citado)\n┃ ✦ .kick @persona (expulsar)
-┃ ✦ .mute / .unmute @persona
-┃ ✦ .warn @persona [motivo]
-┃ ✦ .warnings @persona / .delwarn @persona / .resetwarn @persona
-╰━━━━━━━━━━━━━━━━━━╯
-🌺 Prefijo: ${prefix}`
+const menu = [
+  '╭━━〔 🌵 ' + botName + ' 〕━━╮',
+  '┃ ✦ .menu',
+  '┃ ✦ .ia pregunta (IA conversacional)',
+  '┃ ✦ .olvidaria (reiniciar contexto IA)',
+  '┃ ✦ .pin búsqueda (Pinterest)',
+  '┃ ✦ .play canción / enlace MP3 autorizado',
+  '┃ ✦ .play2 video / enlace MP4 autorizado',
+  '┃ ✦ .ping',
+  '┃ ✦ .uptime',
+  '┃',
+  '┃ 🎲 DIVERSIÓN',
+  '┃ ✦ .top [1-10] categoría / .topg categoría',
+  '┃ ✦ .8ball pregunta',
+  '┃ ✦ .moneda / .dado / .elegir opción1 | opción2',
+  '┃ ✦ .chiste / .meme / .consejo',
+  '┃ ✦ .sa (efecto) / responde a video (sticker con audio)',
+  '┃ ✦ .sticker / .toimg',
+  '┃ ✦ .hola / .feliz / .happy / .triste',
+  '┃ ✦ .llorar / .reir / .enojado / .cafe',
+  '┃ ✦ .kiss / .love / .hug / .abrazo',
+  '┃ ✦ .dance / .wave / .pat',
+  '┃ ✦ .ppt piedra | papel | tijera',
+  '┃ ✦ .trivia / .responder / .adivina',
+  '┃',
+  '┃ 👥 GRUPOS',
+  '┃ ✦ .infogrupo / .admins / .linkgrupo / .id',
+  '┃ ✦ .userinfo @persona / .getpp @persona',
+  '┃ ✦ .encuesta pregunta | opción1 | opción2',
+  '┃ ✦ .setname / .setdesc / .antilink on/off',
+  '┃ ✦ .promote / .demote / .cerrar / .abrir',
+  '┃ ✦ .del / .kick / .mute / .unmute',
+  '┃ ✦ .warn / .warnings / .delwarn / .resetwarn',
+  '╰━━━━━━━━━━━━━━━━━━╯',
+  '🌺 Prefijo: ' + prefix
+].join('\\n')
 
 const formatDuration = (seconds) => {
   const days = Math.floor(seconds / 86400)
