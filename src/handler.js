@@ -105,8 +105,8 @@ const chistes = [
 const menu = [
   '╭━━〔 🌵 ' + botName + ' 〕━━╮',
   '┃ ✦ .menu',
-  '┃ ✦ .ia pregunta (IA conversacional)',
-  '┃ ✦ .olvidaria (reiniciar contexto IA)',
+  '┃ ✦ .ia (IA externa pendiente de proveedor compatible)',
+  '┃ ✦ IA conversacional: integración pendiente',
   '┃ ✦ .pin búsqueda (Pinterest)',
   '┃ ✦ .play canción / enlace MP3 autorizado',
   '┃ ✦ .play2 video / enlace MP4 autorizado',
