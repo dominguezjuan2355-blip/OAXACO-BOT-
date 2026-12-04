@@ -41,6 +41,28 @@ async function saveMutedMembers() {
 
 const normalizeJid = value => String(value || '').replace(/:\\d+@/, '@')
 
+const antiLinkFile = './data/antilink.json'
+let antiLinkGroups = new Set()
+let antiLinkReady = false
+
+async function loadAntiLink() {
+  if (antiLinkReady) return
+  antiLinkReady = true
+  try {
+    const saved = JSON.parse(await readFile(antiLinkFile, 'utf8'))
+    if (Array.isArray(saved)) antiLinkGroups = new Set(saved.filter(x => typeof x === 'string'))
+  } catch (error) {
+    if (error?.code !== 'ENOENT') console.error('No se pudo leer la configuración anti-enlaces:', error?.message || error)
+  }
+}
+
+async function saveAntiLink() {
+  await mkdir('./data', { recursive: true })
+  const temp = antiLinkFile + '.tmp'
+  await writeFile(temp, JSON.stringify([...antiLinkGroups], null, 2))
+  await rename(temp, antiLinkFile)
+}
+
 const warnFile = './data/warnings.json'
 let warnData = {}
 let warnDataReady = false
@@ -114,7 +136,7 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ 👥 GRUPOS
 ┃ ✦ .infogrupo
 ┃ ✦ .admins
-┃ ✦ .setname nombre (cambiar nombre)\n┃ ✦ .setdesc texto (cambiar descripción)\n┃ ✦ .linkgrupo
+┃ ✦ .setname nombre (cambiar nombre)\n┃ ✦ .setdesc texto (cambiar descripción)\n┃ ✦ .antilink on/off (enlaces de invitación)\n┃ ✦ .linkgrupo
 ┃ ✦ .id
 ┃ ✦ .userinfo @persona
 ┃ ✦ .encuesta pregunta | opción1 | opción2
@@ -152,6 +174,20 @@ export async function handleMessage(sock, msg) {
       try { await sock.sendMessage(jid, { delete: msg.key }) }
       catch (error) { console.error('No se pudo borrar mensaje de usuario silenciado:', error?.message || error) }
       return
+    }
+    await loadAntiLink()
+    if (antiLinkGroups.has(jid) && /chat\\.whatsapp\\.com\\/[\\w-]+/i.test(body)) {
+      try {
+        const metadata = await sock.groupMetadata(jid)
+        const sender = metadata.participants?.find(p => normalizeJid(p.id) === senderJid)
+        const botJid = normalizeJid(sock.user?.id || '')
+        const bot = metadata.participants?.find(p => normalizeJid(p.id) === botJid)
+        if (!sender?.admin) {
+          if (!bot?.admin) return
+          await sock.sendMessage(jid, { delete: msg.key })
+          return sock.sendMessage(jid, { text: '🔗 En este grupo no se permiten enlaces de invitación.' })
+        }
+      } catch (error) { console.error('Error en anti-enlaces:', error?.message || error) }
     }
   }
   if (!body.startsWith(prefix)) return
@@ -422,7 +458,7 @@ export async function handleMessage(sock, msg) {
     return reply('👤 *USUARIO*\\n🆔 ' + target + '\\n🛡️ Administrador: ' + adminText, { mentions: [target] })
   }
 
-  if (['promote', 'demote', 'cerrar', 'abrir', 'kick', 'mute', 'unmute', 'warn', 'warnings', 'delwarn', 'resetwarn', 'setname', 'setdesc'].includes(cmd)) {
+  if (['promote', 'demote', 'cerrar', 'abrir', 'kick', 'mute', 'unmute', 'warn', 'warnings', 'delwarn', 'resetwarn', 'setname', 'setdesc', 'antilink'].includes(cmd)) {
     if (!isGroup) return reply('Este comando solo funciona en grupos.')
     try {
       const metadata = await sock.groupMetadata(jid)
@@ -436,6 +472,15 @@ export async function handleMessage(sock, msg) {
       if (cmd === 'cerrar' || cmd === 'abrir') {
         await sock.groupSettingUpdate(jid, cmd === 'cerrar' ? 'announcement' : 'not_announcement')
         return reply(cmd === 'cerrar' ? '🔒 Grupo cerrado: solo administradores pueden enviar mensajes.' : '🔓 Grupo abierto: todos pueden enviar mensajes.')
+      }
+      if (cmd === 'antilink') {
+        await loadAntiLink()
+        const mode = argumentText.trim().toLowerCase()
+        if (mode !== 'on' && mode !== 'off') return reply('Uso: .antilink on  o  .antilink off')
+        if (mode === 'on') antiLinkGroups.add(jid)
+        else antiLinkGroups.delete(jid)
+        await saveAntiLink()
+        return reply(mode === 'on' ? '🔗 Anti-enlaces activado: se eliminarán invitaciones de WhatsApp de miembros que no sean administradores.' : '✅ Anti-enlaces desactivado.')
       }
       if (cmd === 'setname') {
         const name = argumentText.trim()
