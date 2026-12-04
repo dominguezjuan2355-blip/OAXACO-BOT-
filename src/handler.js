@@ -126,6 +126,7 @@ const menu = [
   '┃ ✦ .instagram / .ig / .reel enlace de Instagram',
   '┃ ✦ .facebook / .fb / .fbdl enlace público de Facebook',
   '┃ ✦ .play2 / .video busca y envía videos libres/CC',
+  '┃ ✦ .ytmp3 / .ytmp4 enlace YouTube con licencia Creative Commons',
   '┃ ✦ .ping',
   '┃ ✦ .uptime',
   '┃',
