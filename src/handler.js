@@ -103,7 +103,7 @@ const chistes = [
 
 const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .menu
-┃ ✦ .ping
+┃ ✦ .pin (fijar mensaje respondido)\n┃ ✦ .unpin (desfijar mensaje respondido)\n┃ ✦ .play canción/artista (buscar música)\n┃ ✦ .play2 título (buscar video)\n┃ ✦ .ping
 ┃ ✦ .uptime
 ┃
 ┃ 🎲 DIVERSIÓN
@@ -199,6 +199,47 @@ export async function handleMessage(sock, msg) {
 
   if (cmd === 'menu' || cmd === 'help') return reply(menu)
   if (cmd === 'ping') return reply('🏜️ OAXACO BOT activo.')
+
+  if (cmd === 'play' || cmd === 'play2') {
+    if (!argumentText.trim()) return reply(cmd === 'play'
+      ? '🎵 Escribe una canción o artista. Ejemplo: .play Natalia Lafourcade'
+      : '🎬 Escribe el nombre del video. Ejemplo: .play2 Oaxaca turismo')
+    const query = encodeURIComponent(argumentText.trim())
+    const url = cmd === 'play'
+      ? 'https://music.youtube.com/search?q=' + query
+      : 'https://www.youtube.com/results?search_query=' + query
+    return reply((cmd === 'play' ? '🎵 *Búsqueda de música*' : '🎬 *Búsqueda de videos*') + '\\n' + argumentText.trim() + '\\n' + url + '\\n\\nAbre el resultado oficial para reproducirlo. Este comando no descarga contenido.')
+  }
+
+  if (cmd === 'pin' || cmd === 'unpin') {
+    if (!isGroup) return reply('Este comando solo funciona en grupos.')
+    const context = msg.message.extendedTextMessage?.contextInfo
+    if (!context?.stanzaId || !context?.quotedMessage) return reply('Responde al mensaje que quieres fijar o desfijar y escribe .pin o .unpin.')
+    try {
+      const metadata = await sock.groupMetadata(jid)
+      const sender = normalizeJid(msg.key.participant || '')
+      const botJid = normalizeJid(sock.user?.id || '')
+      const actor = metadata.participants?.find(p => normalizeJid(p.id) === sender)
+      const bot = metadata.participants?.find(p => normalizeJid(p.id) === botJid)
+      if (!actor?.admin) return reply('⛔ Solo los administradores pueden fijar o desfijar mensajes.')
+      if (!bot?.admin) return reply('⚠️ Necesito ser administrador para fijar mensajes en este grupo.')
+      const quoted = {
+        key: {
+          remoteJid: jid,
+          id: context.stanzaId,
+          participant: context.participant || undefined,
+          fromMe: Boolean(context.fromMe)
+        },
+        message: context.quotedMessage
+      }
+      await sock.sendMessage(jid, { pin: { type: cmd === 'pin' ? 1 : 2, time: 86400 } }, { quoted })
+      return reply(cmd === 'pin' ? '📌 Mensaje fijado durante 24 horas.' : '📍 Solicitud para desfijar el mensaje enviada.')
+    } catch (error) {
+      console.error('Error fijando mensaje:', error?.message || error)
+      return reply('No pude fijar/desfijar el mensaje. Verifica los permisos y que WhatsApp admita esta acción.')
+    }
+  }
+
   if (cmd === 'uptime') return reply('⏱️ Tiempo activo: ' + formatDuration(process.uptime()))
 
   if (cmd === 'top' || cmd === 'topg') {
