@@ -17,7 +17,6 @@ const consejos = [
 
 const partidas = new Map()
 const juegosExtra = new Map()
-const aiHistory = new Map()
 
 const mutedMembers = new Set()
 const muteFile = './data/muted-members.json'
@@ -122,7 +121,9 @@ const menu = [
   '┃ ✦ .sa (efecto) / responde a video (sticker con audio)',
   '┃ ✦ .sticker / .toimg',
   '┃ ✦ .hola / .feliz / .happy / .triste',
-  '┃ ✦ .llorar / .cry / .reir / .laugh / .jaja',\n  '┃ ✦ .enojado / .angry / .sad / .cafe',\n  '┃ ✦ .buenosdias / .noches',
+  '┃ ✦ .llorar / .cry / .reir / .laugh / .jaja',
+  '┃ ✦ .enojado / .angry / .sad / .cafe',
+  '┃ ✦ .buenosdias / .noches',
   '┃ ✦ .kiss / .love / .hug / .abrazo',
   '┃ ✦ .dance / .wave / .pat',
   '┃ ✦ .ppt piedra | papel | tijera',
