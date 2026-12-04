@@ -71,6 +71,9 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .id
 ┃ ✦ .userinfo @persona
 ┃ ✦ .encuesta pregunta | opción1 | opción2
+┃ ✦ .promote @persona (dar admin)
+┃ ✦ .demote @persona (quitar admin)
+┃ ✦ .cerrar / .abrir (solo admins)
 ╰━━━━━━━━━━━━━━━━━━╯
 🌺 Prefijo: ${prefix}`
 
@@ -356,6 +359,39 @@ export async function handleMessage(sock, msg) {
       adminText = participant?.admin ? 'Sí' : 'No'
     }
     return reply('👤 *USUARIO*\\n🆔 ' + target + '\\n🛡️ Administrador: ' + adminText, { mentions: [target] })
+  }
+
+  if (['promote', 'demote', 'cerrar', 'abrir'].includes(cmd)) {
+    if (!isGroup) return reply('Este comando solo funciona en grupos.')
+    try {
+      const metadata = await sock.groupMetadata(jid)
+      const normalizeJid = value => String(value || '').replace(/:\\d+@/, '@')
+      const sender = normalizeJid(msg.key.participant || '')
+      const botJid = normalizeJid(sock.user?.id || '')
+      const actor = metadata.participants?.find(p => normalizeJid(p.id) === sender)
+      const bot = metadata.participants?.find(p => normalizeJid(p.id) === botJid)
+      if (!actor?.admin) return reply('⛔ Solo los administradores del grupo pueden usar este comando.')
+      if (!bot?.admin) return reply('⚠️ Primero necesito ser administrador del grupo.')
+      if (cmd === 'cerrar' || cmd === 'abrir') {
+        await sock.groupSettingUpdate(jid, cmd === 'cerrar' ? 'announcement' : 'not_announcement')
+        return reply(cmd === 'cerrar' ? '🔒 Grupo cerrado: solo administradores pueden enviar mensajes.' : '🔓 Grupo abierto: todos pueden enviar mensajes.')
+      }
+      const context = msg.message.extendedTextMessage?.contextInfo
+      const target = context?.mentionedJid?.[0] || context?.participant
+      if (!target) return reply('Menciona a la persona o responde a uno de sus mensajes.')
+      const normalizedTarget = normalizeJid(target)
+      const member = metadata.participants?.find(p => normalizeJid(p.id) === normalizedTarget)
+      if (!member) return reply('No encontré a esa persona en el grupo.')
+      if (normalizedTarget === botJid) return reply('No puedo cambiar mi propio rol.')
+      const action = cmd === 'promote' ? 'promote' : 'demote'
+      if (action === 'promote' && member.admin) return reply('Esa persona ya es administradora.')
+      if (action === 'demote' && !member.admin) return reply('Esa persona no es administradora.')
+      await sock.groupParticipantsUpdate(jid, [member.id], action)
+      return reply(action === 'promote' ? '🛡️ Se otorgó el rol de administrador.' : '✅ Se quitó el rol de administrador.')
+    } catch (error) {
+      console.error('Error en administración de grupo:', error?.message || error)
+      return reply('No pude completar la acción. Verifica los permisos del grupo e inténtalo otra vez.')
+    }
   }
 
   if (cmd === 'encuesta') {
