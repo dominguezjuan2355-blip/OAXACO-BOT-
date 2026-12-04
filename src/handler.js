@@ -1,4 +1,4 @@
-import { topGuapos, topRanking } from './plugins/top.js'
+import { topRanking } from './plugins/top.js'
 import { downloadContentFromMessage } from '@whiskeysockets/baileys'
 import sharp from 'sharp'
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
@@ -341,7 +341,6 @@ export async function handleMessage(sock, msg) {
 
   if (cmd === 'top' || cmd === 'topg') {
     if (!isGroup) return reply('Este comando funciona en grupos.')
-    if (argumentText.toLowerCase().includes('guapos')) return topGuapos(sock, msg)
     const parts = argumentText.trim().split(/\s+/).filter(Boolean)
     let limit = 10
     if (parts[0] && /^\d+$/.test(parts[0])) limit = Math.min(10, Math.max(1, Number(parts.shift())))
