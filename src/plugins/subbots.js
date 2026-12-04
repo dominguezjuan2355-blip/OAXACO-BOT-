@@ -275,6 +275,7 @@ export async function handleSubBotCommand(sock, msg) {
     selected = config.numbers[Number(target) - 1]
   }
   if (!config.numbers.includes(selected)) return send('No encontré ese subbot. Primero revisa .subbots.')
+  if (!sockets.get(selected)?._isOpen) return send('Ese subbot está desconectado. Conéctalo primero y vuelve a elegirlo.')
   config.primary = selected
   await saveConfig(config)
   return send('⭐ El subbot ' + selected + ' quedó como principal.')
