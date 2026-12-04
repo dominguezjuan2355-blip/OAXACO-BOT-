@@ -557,6 +557,21 @@ export async function handleMessage(sock, msg) {
         await sock.groupUpdateDescription(jid, description)
         return reply('✅ Descripción del grupo actualizada.')
       }
+      if (cmd === 'del') {
+        const context = msg.message.extendedTextMessage?.contextInfo
+        if (!context?.stanzaId) return reply('Responde al mensaje que quieres borrar con .del')
+        const quotedSender = normalizeJid(context.participant || '')
+        const botIsQuotedSender = quotedSender && quotedSender === botJid
+        await sock.sendMessage(jid, {
+          delete: {
+            remoteJid: jid,
+            fromMe: Boolean(botIsQuotedSender),
+            id: context.stanzaId,
+            ...(context.participant ? { participant: context.participant } : {})
+          }
+        })
+        return reply('🗑️ Mensaje eliminado.')
+      }
       const context = msg.message.extendedTextMessage?.contextInfo
       const target = context?.mentionedJid?.[0] || context?.participant
       if (!target) return reply('Menciona a la persona o responde a uno de sus mensajes.')
@@ -599,21 +614,6 @@ export async function handleMessage(sock, msg) {
         delete warnData[warnKey]
         await saveWarnings()
         return reply('✅ Se reiniciaron todas las advertencias de esa persona.')
-      }
-      if (cmd === 'del') {
-        const context = msg.message.extendedTextMessage?.contextInfo
-        if (!context?.stanzaId) return reply('Responde al mensaje que quieres borrar con .del')
-        const quotedSender = normalizeJid(context.participant || '')
-        const botIsQuotedSender = quotedSender && quotedSender === botJid
-        await sock.sendMessage(jid, {
-          delete: {
-            remoteJid: jid,
-            fromMe: Boolean(botIsQuotedSender),
-            id: context.stanzaId,
-            ...(context.participant ? { participant: context.participant } : {})
-          }
-        })
-        return reply('🗑️ Mensaje eliminado.')
       }
       if (cmd === 'kick') {
         if (member.admin) return reply('No expulsaré a otro administrador.')
