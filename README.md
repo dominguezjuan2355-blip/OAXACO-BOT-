@@ -24,12 +24,12 @@ No compartas el código de vinculación ni la carpeta `OaxacoSessions`.
 - General: `.menu`, `.ping`, `.uptime`, `.id`, `.userinfo`, `.getpp`.
 - Imágenes y stickers: `.pin búsqueda`, `.sticker`, `.toimg`, `.sa`.
 - Búsquedas: `.play canción`, `.play2 video`.
-- Diversión: `.top`, `.topg`, `.8ball`, `.moneda`, `.dado`, `.elegir`, `.chiste`, `.meme`, `.ppt`, `.trivia`, `.adivina`, reacciones anime y `.consejo`.
+- IA: `.ia pregunta` (también `.gemini`, `.chatgpt` y `.bot`), con contexto breve por usuario; `.olvidaria` reinicia ese contexto.\n- Diversión: `.top [1-10] categoría`, `.topg`, `.8ball`, `.moneda`, `.dado`, `.elegir`, `.chiste`, `.meme`, `.ppt`, `.trivia`, `.adivina`, `.kiss`, `.love`, `.hug`, `.happy`, `.dance`, `.wave`, `.pat` y más reacciones anime.
 - Grupo: `.infogrupo`, `.admins`, `.linkgrupo`, `.encuesta`, `.setname`, `.setdesc`, `.cerrar`, `.abrir`, `.promote`, `.demote`, `.kick`, `.mute`, `.unmute`, `.warn`, `.warnings`, `.delwarn`, `.resetwarn`, `.antilink on/off`, `.del`.
 
 ## Notas importantes
 
-- `.play` y `.play2` abren búsquedas oficiales; no descargan contenido.
+- `.play` y `.play2` abren búsquedas oficiales; solo envían archivos desde enlaces directos autorizados.\n- La IA usa un servicio externo sin clave propia configurada en este proyecto; puede tener límites o dejar de responder. El historial conversacional vive en memoria y se reinicia cuando el proceso se reinicia.
 - `.pin` consulta Pinterest; el servicio puede limitar o bloquear solicitudes.
 - `.mute` es una moderación del bot: elimina mensajes de la persona silenciada mientras el bot está conectado.
 - `.sa` sin video genera un efecto de sonido. Al responder a un video, intenta crear un sticker animado con el audio del video (máximo 25 segundos). El sticker con audio usa un formato no oficial de WhatsApp y puede no ser compatible con todos los clientes.
