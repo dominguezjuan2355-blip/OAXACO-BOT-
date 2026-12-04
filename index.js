@@ -19,7 +19,10 @@ async function startBot() {
       auth: state,
       logger,
       printQRInTerminal: false,
-      browser: Browsers.macOS('Brave'),
+      browser: Browsers.windows('Chrome'),
+      keepAliveIntervalMs: 30000,
+      connectTimeoutMs: 60000,
+      defaultQueryTimeoutMs: undefined,
       generateHighQualityLinkPreview: true
     })
 
@@ -34,10 +37,14 @@ async function startBot() {
     })
 
     sock.ev.on('connection.update', async ({ connection, qr, lastDisconnect }) => {
-      if (!state.creds.registered && process.env.BOT_NUMBER && !pairingRequested && (connection === 'connecting' || qr)) {
+      if (!state.creds.registered && process.env.BOT_NUMBER && qr && !pairingRequested) {
         pairingRequested = true
         try {
+          // WhatsApp necesita unos segundos para completar el handshake antes de pedir el código.
+          await new Promise(resolve => setTimeout(resolve, 5000))
+          if (connection === 'close') throw new Error('La conexión se cerró antes de solicitar el código')
           const number = process.env.BOT_NUMBER.replace(/[^0-9]/g, '')
+          if (!/^\d{10,15}$/.test(number)) throw new Error('BOT_NUMBER debe tener entre 10 y 15 dígitos en formato internacional')
           const code = await sock.requestPairingCode(number)
           console.log('Código de vinculación de OAXACO BOT:', code)
         } catch (error) {
@@ -50,12 +57,12 @@ async function startBot() {
       if (connection === 'close') {
         const status = new Boom(lastDisconnect?.error)?.output?.statusCode
         starting = false
-        console.error('Conexión cerrada. Código:', status || 'desconocido', 'Detalle:', lastDisconnect?.error?.message || 'sin detalle')
+        console.error('Conexión cerrada. Código:', status || 'desconocido', 'Detalle:', lastDisconnect?.error?.message || lastDisconnect?.error || 'sin detalle')
         if (status !== DisconnectReason.loggedOut) {
           console.log('Conexión cerrada; reintentando...')
-          setTimeout(() => startBot().catch(console.error), 3000)
+          setTimeout(() => startBot().catch(console.error), status === DisconnectReason.restartRequired ? 1000 : 5000)
         } else {
-          console.error('Sesión cerrada por WhatsApp. No se borraron los archivos de sesión.')
+          console.error('Sesión cerrada por WhatsApp (401). No se borraron los archivos de sesión; se necesita revisar o volver a vincular.')
         }
       }
     })
