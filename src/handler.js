@@ -317,9 +317,9 @@ export async function handleMessage(sock, msg) {
         link: item?.id ? 'https://www.pinterest.com/pin/' + item.id + '/' : 'https://www.pinterest.com/'
       })).filter(item => item.url).slice(0, 4) : []
       if (!results.length) throw new Error('Pinterest no devolvió resultados de imágenes.')
-      await reply('📌 *PINTEREST*\\n🔎 Búsqueda: ' + query + '\\n🖼️ Resultados: ' + results.length)
+      await reply('📌 *PINTEREST*\n🔎 Búsqueda: ' + query + '\n🖼️ Resultados: ' + results.length)
       for (const item of results) {
-        await sock.sendMessage(jid, { image: { url: item.url }, caption: item.title + '\\n' + item.link }, { quoted: msg })
+        await sock.sendMessage(jid, { image: { url: item.url }, caption: item.title + '\n' + item.link }, { quoted: msg })
       }
     } catch (error) {
       console.error('Error en .pin:', error?.message || error)
