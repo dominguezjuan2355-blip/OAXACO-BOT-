@@ -53,7 +53,7 @@ async function fetchSocialMedia(url) {
 export async function handleMediaSearch(sock, msg) {
   const jid = msg.key.remoteJid
   const body = msg.message?.conversation || msg.message?.extendedTextMessage?.text || ''
-  const match = body.match(/^\.(play|audio|pin|img|imagen|image)\s*([\s\S]*)$/i)
+  const match = body.match(/^\.(play|audio|pin|img|imagen|image|tiktok|tt|instagram|ig|reels|reel)\s*([\s\S]*)$/i)
   if (!match) return false
 
   const command = match[1].toLowerCase()
@@ -74,9 +74,50 @@ export async function handleMediaSearch(sock, msg) {
   }
 
   // Keep the existing direct-file path for user-supplied authorized media URLs.
-  if (/^https:\/\//i.test(query)) return false
+  if (/^https:\/\//i.test(query) && !isSocial) return false
 
   try {
+    if (isSocial) {
+      let parsed
+      try { parsed = new URL(query) } catch { throw new Error('Pega un enlace completo y válido.') }
+      const host = parsed.hostname.toLowerCase().replace(/^www\\./, '')
+      const allowed = socialPlatform === 'tiktok'
+        ? ['tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com']
+        : ['instagram.com', 'instagr.am']
+      if (!allowed.some(domain => host === domain || host.endsWith('.' + domain))) {
+        throw new Error('El enlace no corresponde a ' + (socialPlatform === 'tiktok' ? 'TikTok.' : 'Instagram.'))
+      }
+      await reply('⏳ Procesando enlace de ' + (socialPlatform === 'tiktok' ? 'TikTok' : 'Instagram') + '...')
+      const endpoint = 'https://dix.lat/v1/' + socialPlatform + '?url=' + encodeURIComponent(query)
+      const result = await fetchJson(endpoint, 30000)
+      if (!result?.success || !result?.data) throw new Error('El proveedor no encontró contenido público descargable.')
+      const data = result.data
+      const caption = (socialPlatform === 'tiktok' ? '🎵 *TIKTOK*\\n' : '📸 *INSTAGRAM*\\n') +
+        (data.title || data.author || 'Contenido público')
+      const candidates = socialPlatform === 'tiktok' && Array.isArray(data.images) && data.images.length
+        ? data.images.slice(0, 8).map(url => ({ url }))
+        : socialPlatform === 'instagram' && Array.isArray(data.data)
+          ? data.data.slice(0, 8).map(item => ({ url: item.url || item.video || item.image })).filter(item => item.url)
+          : [{ url: data.video || data.video_hd || data.video_wm || data.url }].filter(item => item.url)
+      let sent = 0
+      for (const item of candidates) {
+        try {
+          const media = await fetchSocialMedia(item.url)
+          if (media.type.startsWith('video/')) {
+            await sock.sendMessage(jid, { video: media.buffer, mimetype: media.type, caption: sent === 0 ? caption : '' }, { quoted: msg })
+          } else {
+            await sock.sendMessage(jid, { image: media.buffer, mimetype: media.type, caption: sent === 0 ? caption : '' }, { quoted: msg })
+          }
+          sent++
+        } catch (error) {
+          console.error('No se pudo enviar un elemento social:', error?.message || error)
+        }
+      }
+      if (!sent) throw new Error('No se pudo descargar ningún archivo. Puede ser privado, eliminado o no compatible.')
+      await reply('✅ Envié ' + sent + ' archivo(s) de ' + (socialPlatform === 'tiktok' ? 'TikTok.' : 'Instagram.'))
+      return true
+    }
+
     if (isAudio) {
       const url = new URL('https://itunes.apple.com/search')
       url.searchParams.set('term', query)
