@@ -1,4 +1,4 @@
-import { topGuapos } from './plugins/top.js'
+import { topGuapos, topRanking } from './plugins/top.js'
 import { downloadContentFromMessage } from '@whiskeysockets/baileys'
 import sharp from 'sharp'
 
@@ -38,6 +38,8 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃
 ┃ 🎲 DIVERSIÓN
 ┃ ✦ .top más guapos
+┃ ✦ .top [1-10] [categoría]
+┃ ✦ .topg [categoría]
 ┃ ✦ .8ball <pregunta>
 ┃ ✦ .moneda
 ┃ ✦ .dado
@@ -97,9 +99,14 @@ export async function handleMessage(sock, msg) {
   if (cmd === 'ping') return reply('🏜️ OAXACO BOT activo.')
   if (cmd === 'uptime') return reply('⏱️ Tiempo activo: ' + formatDuration(process.uptime()))
 
-  if (cmd === 'top' && argumentText.toLowerCase().includes('guapos')) {
+  if (cmd === 'top' || cmd === 'topg') {
     if (!isGroup) return reply('Este comando funciona en grupos.')
-    return topGuapos(sock, msg)
+    if (argumentText.toLowerCase().includes('guapos')) return topGuapos(sock, msg)
+    const parts = argumentText.trim().split(/\\s+/).filter(Boolean)
+    let limit = 10
+    if (parts[0] && /^\\d+$/.test(parts[0])) limit = Math.min(10, Math.max(1, Number(parts.shift())))
+    const reason = parts.join(' ') || 'usuarios aleatorios'
+    return topRanking(sock, msg, reason, limit)
   }
 
   if (cmd === '8ball' || cmd === 'oraculo') {
