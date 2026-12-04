@@ -24,7 +24,7 @@ No compartas el código de vinculación ni la carpeta `OaxacoSessions`.
 - General: `.menu`, `.ping`, `.uptime`, `.id`, `.userinfo`, `.getpp`.
 - Imágenes y stickers: `.pin búsqueda`, `.sticker`, `.toimg`, `.sa`.
 - Búsquedas: `.play canción`, `.play2 video`.
-- IA: `.ia pregunta` (también `.gemini`, `.chatgpt` y `.bot`), con contexto breve por usuario; `.olvidaria` reinicia ese contexto.\n- Diversión: `.top [1-10] categoría`, `.topg`, `.8ball`, `.moneda`, `.dado`, `.elegir`, `.chiste`, `.meme`, `.ppt`, `.trivia`, `.adivina`, `.kiss`, `.love`, `.hug`, `.happy`, `.dance`, `.wave`, `.pat` y más reacciones anime.
+- IA conversacional: pendiente de integrar un proveedor verificado y compatible con la audiencia del bot.\n- Diversión: `.top [1-10] categoría`, `.topg`, `.8ball`, `.moneda`, `.dado`, `.elegir`, `.chiste`, `.meme`, `.ppt`, `.trivia`, `.adivina`, `.kiss`, `.love`, `.hug`, `.happy`, `.dance`, `.wave`, `.pat` y más reacciones anime.
 - Grupo: `.infogrupo`, `.admins`, `.linkgrupo`, `.encuesta`, `.setname`, `.setdesc`, `.cerrar`, `.abrir`, `.promote`, `.demote`, `.kick`, `.mute`, `.unmute`, `.warn`, `.warnings`, `.delwarn`, `.resetwarn`, `.antilink on/off`, `.del`.
 
 ## Notas importantes
