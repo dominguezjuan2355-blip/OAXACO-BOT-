@@ -164,7 +164,7 @@ const formatDuration = (seconds) => {
 }
 
 export async function handleMessage(sock, msg) {
-  if (!msg.message || msg.key.fromMe || msg.key.remoteJid === 'status@broadcast') return
+  if (!msg.message || msg.key.remoteJid === 'status@broadcast') return
   const jid = msg.key.remoteJid
   const isGroup = jid.endsWith('@g.us')
   const body = msg.message.conversation
