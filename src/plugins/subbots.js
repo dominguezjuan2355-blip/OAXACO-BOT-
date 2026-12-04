@@ -183,9 +183,9 @@ export async function loadSubBots(sock) {
   for (const number of config.numbers) {
     try {
       const authPath = path.join(sessionsDir, number, 'creds.json')
-      let exists = false
-      try { await readFile(authPath); exists = true } catch {}
-      if (!exists) continue
+      let credentials = null
+      try { credentials = JSON.parse(await readFile(authPath, 'utf8')) } catch {}
+      if (!credentials?.registered) continue
       const result = await connectSubBot(number, sock, null, false)
       if (result.status === 'unlinked') continue
       await new Promise(resolve => setTimeout(resolve, 1800))
