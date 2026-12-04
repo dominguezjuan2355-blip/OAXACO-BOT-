@@ -149,7 +149,7 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .promote @persona (dar admin)
 ┃ ✦ .demote @persona (quitar admin)
 ┃ ✦ .cerrar / .abrir (solo admins)
-┃ ✦ .kick @persona (expulsar)
+┃ ✦ .del (borrar mensaje citado)\n┃ ✦ .kick @persona (expulsar)
 ┃ ✦ .mute / .unmute @persona
 ┃ ✦ .warn @persona [motivo]
 ┃ ✦ .warnings @persona / .delwarn @persona / .resetwarn @persona
@@ -265,7 +265,7 @@ export async function handleMessage(sock, msg) {
   if (cmd === 'top' || cmd === 'topg') {
     if (!isGroup) return reply('Este comando funciona en grupos.')
     if (argumentText.toLowerCase().includes('guapos')) return topGuapos(sock, msg)
-    const parts = argumentText.trim().split(/\\s+/).filter(Boolean)
+    const parts = argumentText.trim().split(/\s+/).filter(Boolean)
     let limit = 10
     if (parts[0] && /^\\d+$/.test(parts[0])) limit = Math.min(10, Math.max(1, Number(parts.shift())))
     const reason = parts.join(' ') || 'usuarios aleatorios'
@@ -519,7 +519,7 @@ export async function handleMessage(sock, msg) {
     return reply('👤 *USUARIO*\\n🆔 ' + target + '\\n🛡️ Administrador: ' + adminText, { mentions: [target] })
   }
 
-  if (['promote', 'demote', 'cerrar', 'abrir', 'kick', 'mute', 'unmute', 'warn', 'warnings', 'delwarn', 'resetwarn', 'setname', 'setdesc', 'antilink'].includes(cmd)) {
+  if (['promote', 'demote', 'cerrar', 'abrir', 'del', 'kick', 'mute', 'unmute', 'warn', 'warnings', 'delwarn', 'resetwarn', 'setname', 'setdesc', 'antilink'].includes(cmd)) {
     if (!isGroup) return reply('Este comando solo funciona en grupos.')
     try {
       const metadata = await sock.groupMetadata(jid)
@@ -599,6 +599,21 @@ export async function handleMessage(sock, msg) {
         delete warnData[warnKey]
         await saveWarnings()
         return reply('✅ Se reiniciaron todas las advertencias de esa persona.')
+      }
+      if (cmd === 'del') {
+        const context = msg.message.extendedTextMessage?.contextInfo
+        if (!context?.stanzaId) return reply('Responde al mensaje que quieres borrar con .del')
+        const quotedSender = normalizeJid(context.participant || '')
+        const botIsQuotedSender = quotedSender && quotedSender === botJid
+        await sock.sendMessage(jid, {
+          delete: {
+            remoteJid: jid,
+            fromMe: Boolean(botIsQuotedSender),
+            id: context.stanzaId,
+            ...(context.participant ? { participant: context.participant } : {})
+          }
+        })
+        return reply('🗑️ Mensaje eliminado.')
       }
       if (cmd === 'kick') {
         if (member.admin) return reply('No expulsaré a otro administrador.')
