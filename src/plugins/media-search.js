@@ -53,7 +53,7 @@ async function fetchSocialMedia(url) {
 export async function handleMediaSearch(sock, msg) {
   const jid = msg.key.remoteJid
   const body = msg.message?.conversation || msg.message?.extendedTextMessage?.text || ''
-  const match = body.match(/^\.(play|audio|pin|img|imagen|image|tiktok|tt|instagram|ig|reels|reel)\s*([\s\S]*)$/i)
+  const match = body.match(/^\.(play|audio|tiktok|tt|instagram|ig|reels|reel)\s*([\s\S]*)$/i)
   if (!match) return false
 
   const command = match[1].toLowerCase()
