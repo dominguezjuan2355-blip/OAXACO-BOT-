@@ -264,7 +264,7 @@ export async function handleMessage(sock, msg) {
     const query = argumentText.trim()
     if (!query) return reply('📌 Escribe qué imagen quieres buscar. Ejemplo: .pin anime Oaxaca')
     try {
-      if (/^https:\/\//i.test(query) && /\\.(png|jpe?g|webp|gif)(?:[?#].*)?$/i.test(query)) {
+      if (/^https:\/\//i.test(query) && /\.(png|jpe?g|webp|gif)(?:[?#].*)?$/i.test(query)) {
         const response = await fetch(query, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'OAXACO-BOT/1.0' } })
         if (!response.ok) throw new Error('HTTP ' + response.status)
         const type = response.headers.get('content-type') || ''
