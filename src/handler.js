@@ -39,7 +39,7 @@ async function saveMutedMembers() {
   await rename(temp, muteFile)
 }
 
-const normalizeJid = value => String(value || '').replace(/:\\d+@/, '@')
+const normalizeJid = value => String(value || '').replace(/:\d+@/, '@')
 
 const antiLinkFile = './data/antilink.json'
 let antiLinkGroups = new Set()
@@ -214,7 +214,7 @@ export async function handleMessage(sock, msg) {
     const url = cmd === 'play'
       ? 'https://music.youtube.com/search?q=' + query
       : 'https://www.youtube.com/results?search_query=' + query
-    return reply((cmd === 'play' ? '🎵 *Búsqueda de música*' : '🎬 *Búsqueda de videos*') + '\\n' + argumentText.trim() + '\\n' + url + '\\n\\nAbre el resultado oficial para reproducirlo. Este comando no descarga contenido.')
+    return reply((cmd === 'play' ? '🎵 *Búsqueda de música*' : '🎬 *Búsqueda de videos*') + '\n' + argumentText.trim() + '\n' + url + '\n\nAbre el resultado oficial para reproducirlo. Este comando no descarga contenido.')
   }
 
   if (cmd === 'pin') {
@@ -267,7 +267,7 @@ export async function handleMessage(sock, msg) {
     if (argumentText.toLowerCase().includes('guapos')) return topGuapos(sock, msg)
     const parts = argumentText.trim().split(/\s+/).filter(Boolean)
     let limit = 10
-    if (parts[0] && /^\\d+$/.test(parts[0])) limit = Math.min(10, Math.max(1, Number(parts.shift())))
+    if (parts[0] && /^\d+$/.test(parts[0])) limit = Math.min(10, Math.max(1, Number(parts.shift())))
     const reason = parts.join(' ') || 'usuarios aleatorios'
     return topRanking(sock, msg, reason, limit)
   }
@@ -296,7 +296,7 @@ export async function handleMessage(sock, msg) {
 
   if (cmd === 'elegir' || cmd === 'sorteo') {
     const options = argumentText.split('|').map(x => x.trim()).filter(Boolean)
-    if (options.length < 2) return reply('Escribe al menos dos opciones separadas por |.\\nEjemplo: .elegir pizza | tacos | torta')
+    if (options.length < 2) return reply('Escribe al menos dos opciones separadas por |.\nEjemplo: .elegir pizza | tacos | torta')
     return reply('🎯 Yo elijo: *' + options[Math.floor(Math.random() * options.length)] + '*')
   }
 
@@ -427,20 +427,20 @@ export async function handleMessage(sock, msg) {
     if (!choices.includes(user)) return reply('✊ Usa: .ppt piedra, .ppt papel o .ppt tijera')
     const bot = choices[Math.floor(Math.random() * choices.length)]
     const result = user === bot ? 'Empate.' : (user === 'piedra' && bot === 'tijera') || (user === 'papel' && bot === 'piedra') || (user === 'tijera' && bot === 'papel') ? '¡Ganaste!' : 'Esta vez gané yo.'
-    return reply(`🎮 Tú: *${user}*\\n🤖 Yo: *${bot}*\\n\\n${result}`)
+    return reply(`🎮 Tú: *${user}*\n🤖 Yo: *${bot}*\n\n${result}`)
   }
 
   if (cmd === 'trivia') {
     const q = preguntas[Math.floor(Math.random() * preguntas.length)]
     partidas.set(jid, { answer: q.a, question: q.q })
-    return reply(`🧠 *TRIVIA OAXACO*\\n${q.q}\\n\\nResponde con *.responder tu respuesta*.\\nPista: ${q.hint}`)
+    return reply(`🧠 *TRIVIA OAXACO*\n${q.q}\n\nResponde con *.responder tu respuesta*.\nPista: ${q.hint}`)
   }
 
   if (cmd === 'responder') {
     const game = partidas.get(jid)
     if (!game) return reply('Primero inicia una pregunta con .trivia')
     if (!argumentText) return reply('Escribe tu respuesta. Ejemplo: .responder Marte')
-    const normalize = value => value.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim()
+    const normalize = value => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
     if (normalize(argumentText) === normalize(game.answer)) {
       partidas.delete(jid)
       return reply('🎉 ¡Correcto! Buena respuesta.')
@@ -491,7 +491,7 @@ export async function handleMessage(sock, msg) {
     if (!isGroup) return reply('Este comando solo funciona en grupos.')
     const metadata = await sock.groupMetadata(jid)
     const admins = (metadata.participants || []).filter(p => p.admin).length
-    return reply(`👥 *INFORMACIÓN DEL GRUPO*\\n\\n📌 Nombre: ${metadata.subject || 'Sin nombre'}\\n🆔 Integrantes: ${metadata.participants?.length || 0}\\n🛡️ Administradores: ${admins}`)
+    return reply(`👥 *INFORMACIÓN DEL GRUPO*\n\n📌 Nombre: ${metadata.subject || 'Sin nombre'}\n🆔 Integrantes: ${metadata.participants?.length || 0}\n🛡️ Administradores: ${admins}`)
   }
 
   if (cmd === 'admins') {
@@ -500,11 +500,11 @@ export async function handleMessage(sock, msg) {
     const admins = (metadata.participants || []).filter(p => p.admin)
     if (!admins.length) return reply('No encontré administradores.')
     const lines = admins.map((p, i) => `${i + 1}. @${p.id.split('@')[0]}`)
-    return reply('🛡️ *ADMINISTRADORES*\\n\\n' + lines.join('\\n'), { mentions: admins.map(p => p.id) })
+    return reply('🛡️ *ADMINISTRADORES*\n\n' + lines.join('\n'), { mentions: admins.map(p => p.id) })
   }
 
   if (cmd === 'id') {
-    return reply('🆔 ID del chat: ' + jid + (msg.key.participant ? '\\n👤 Tu ID: ' + msg.key.participant : ''))
+    return reply('🆔 ID del chat: ' + jid + (msg.key.participant ? '\n👤 Tu ID: ' + msg.key.participant : ''))
   }
 
   if (cmd === 'getpp') {
@@ -531,14 +531,14 @@ export async function handleMessage(sock, msg) {
       const participant = metadata.participants?.find(p => p.id === target)
       adminText = participant?.admin ? 'Sí' : 'No'
     }
-    return reply('👤 *USUARIO*\\n🆔 ' + target + '\\n🛡️ Administrador: ' + adminText, { mentions: [target] })
+    return reply('👤 *USUARIO*\n🆔 ' + target + '\n🛡️ Administrador: ' + adminText, { mentions: [target] })
   }
 
   if (['promote', 'demote', 'cerrar', 'abrir', 'del', 'kick', 'mute', 'unmute', 'warn', 'warnings', 'delwarn', 'resetwarn', 'setname', 'setdesc', 'antilink'].includes(cmd)) {
     if (!isGroup) return reply('Este comando solo funciona en grupos.')
     try {
       const metadata = await sock.groupMetadata(jid)
-      const normalizeJid = value => String(value || '').replace(/:\\d+@/, '@')
+      const normalizeJid = value => String(value || '').replace(/:\d+@/, '@')
       const sender = normalizeJid(msg.key.participant || '')
       const botJid = normalizeJid(sock.user?.id || '')
       const actor = metadata.participants?.find(p => normalizeJid(p.id) === sender)
@@ -600,7 +600,7 @@ export async function handleMessage(sock, msg) {
         const warnKey = jid + ':' + normalizedTarget
         const current = Array.isArray(warnData[warnKey]) ? warnData[warnKey] : []
         if (cmd === 'warn') {
-          const reason = argumentText.replace(/^@\\d+\\s*/, '').trim() || 'Sin motivo especificado'
+          const reason = argumentText.replace(/^@\d+\s*/, '').trim() || 'Sin motivo especificado'
           current.push({ reason: reason.slice(0, 250), by: sender, at: new Date().toISOString() })
           warnData[warnKey] = current
           try { await saveWarnings() } catch (error) {
@@ -610,13 +610,13 @@ export async function handleMessage(sock, msg) {
           }
           const count = current.length
           return sock.sendMessage(jid, {
-            text: '⚠️ *ADVERTENCIA*\\n👤 @' + normalizedTarget.split('@')[0] + '\\n📌 Motivo: ' + reason.slice(0, 250) + '\\n🔢 Advertencias: ' + count + '/3' + (count >= 3 ? '\\n🚨 Ha llegado a 3 advertencias. Los administradores deben revisar el caso.' : ''),
+            text: '⚠️ *ADVERTENCIA*\n👤 @' + normalizedTarget.split('@')[0] + '\n📌 Motivo: ' + reason.slice(0, 250) + '\n🔢 Advertencias: ' + count + '/3' + (count >= 3 ? '\n🚨 Ha llegado a 3 advertencias. Los administradores deben revisar el caso.' : ''),
             mentions: [member.id]
           }, { quoted: msg })
         }
         if (cmd === 'warnings') {
-          const detail = current.length ? current.map((item, i) => (i + 1) + '. ' + item.reason).join('\\n') : 'Sin advertencias.'
-          return sock.sendMessage(jid, { text: '📋 *ADVERTENCIAS*\\n👤 @' + normalizedTarget.split('@')[0] + '\\n🔢 Total: ' + current.length + '/3\\n' + detail, mentions: [member.id] }, { quoted: msg })
+          const detail = current.length ? current.map((item, i) => (i + 1) + '. ' + item.reason).join('\n') : 'Sin advertencias.'
+          return sock.sendMessage(jid, { text: '📋 *ADVERTENCIAS*\n👤 @' + normalizedTarget.split('@')[0] + '\n🔢 Total: ' + current.length + '/3\n' + detail, mentions: [member.id] }, { quoted: msg })
         }
         if (!current.length) return reply('Esa persona no tiene advertencias.')
         if (cmd === 'delwarn') {
@@ -676,7 +676,7 @@ export async function handleMessage(sock, msg) {
     if (!isGroup) return reply('Este comando solo funciona en grupos.')
     try {
       const code = await sock.groupInviteCode(jid)
-      return reply('🔗 Enlace de invitación:\\nhttps://chat.whatsapp.com/' + code)
+      return reply('🔗 Enlace de invitación:\nhttps://chat.whatsapp.com/' + code)
     } catch {
       return reply('No pude obtener el enlace. Puede que el bot no tenga permiso de administrador.')
     }
