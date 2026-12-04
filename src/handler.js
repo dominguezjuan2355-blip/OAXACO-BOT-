@@ -137,7 +137,7 @@ const menu = [
   '┃ ✦ .warn / .warnings / .delwarn / .resetwarn',
   '╰━━━━━━━━━━━━━━━━━━╯',
   '🌺 Prefijo: ' + prefix
-].join('\\n')
+].join('\n')
 
 const formatDuration = (seconds) => {
   const days = Math.floor(seconds / 86400)
