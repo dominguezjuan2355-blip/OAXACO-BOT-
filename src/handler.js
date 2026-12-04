@@ -128,6 +128,7 @@ const menu = [
   '┃',
   '┃ 🎲 DIVERSIÓN',
   '┃ ✦ .top [1-10] categoría / .topg categoría',
+  '┃ ✦ .topguapos / .topguapas / .topcrush / .topmemes',
   '┃ ✦ .8ball pregunta',
   '┃ ✦ .moneda / .dado / .elegir opción1 | opción2',
   '┃ ✦ .chiste / .meme / .consejo',
