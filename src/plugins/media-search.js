@@ -1,5 +1,6 @@
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024
+const MAX_SOCIAL_VIDEO_BYTES = 48 * 1024 * 1024
 
 async function fetchJson(url, timeout = 15000) {
   const response = await fetch(url, {
@@ -33,6 +34,22 @@ function commonsApi(params) {
   return url.toString()
 }
 
+async function fetchSocialMedia(url) {
+  const response = await fetch(url, {
+    headers: { 'user-agent': 'Mozilla/5.0 (compatible; OAXACO-BOT/1.0)' },
+    signal: AbortSignal.timeout(25000)
+  })
+  if (!response.ok) throw new Error('HTTP ' + response.status)
+  const type = (response.headers.get('content-type') || '').split(';')[0].toLowerCase()
+  if (!type.startsWith('video/') && !type.startsWith('image/')) throw new Error('El proveedor no devolvió video ni imagen.')
+  const limit = type.startsWith('video/') ? MAX_SOCIAL_VIDEO_BYTES : MAX_IMAGE_BYTES
+  const declared = Number(response.headers.get('content-length') || 0)
+  if (declared > limit) throw new Error('El archivo supera el límite permitido.')
+  const buffer = Buffer.from(await response.arrayBuffer())
+  if (!buffer.length || buffer.length > limit) throw new Error('Archivo vacío o demasiado grande.')
+  return { buffer, type }
+}
+
 export async function handleMediaSearch(sock, msg) {
   const jid = msg.key.remoteJid
   const body = msg.message?.conversation || msg.message?.extendedTextMessage?.text || ''
@@ -42,13 +59,17 @@ export async function handleMediaSearch(sock, msg) {
   const command = match[1].toLowerCase()
   const query = (match[2] || '').trim()
   const isAudio = command === 'play' || command === 'audio'
-  const isImage = !isAudio
+  const isSocial = ['tiktok', 'tt', 'instagram', 'ig', 'reels', 'reel'].includes(command)
+  const socialPlatform = ['tiktok', 'tt'].includes(command) ? 'tiktok' : 'instagram'
+  const isImage = !isAudio && !isSocial
   const reply = text => sock.sendMessage(jid, { text }, { quoted: msg })
 
   if (!query) {
     await reply(isAudio
       ? '🎵 Escribe canción y artista. Ejemplo: .play Viva la Vida Coldplay'
-      : '📌 Escribe qué imagen quieres. Ejemplo: .pin paisaje de Oaxaca')
+      : isSocial
+        ? (socialPlatform === 'tiktok' ? '🎬 Pega el enlace de un TikTok. Ejemplo: .tt https://www.tiktok.com/@usuario/video/...' : '📸 Pega el enlace de un Reel o publicación pública. Ejemplo: .ig https://www.instagram.com/reel/...')
+        : '📌 Escribe qué imagen quieres. Ejemplo: .pin paisaje de Oaxaca')
     return true
   }
 
