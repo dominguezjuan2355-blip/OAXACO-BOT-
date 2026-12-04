@@ -3,6 +3,7 @@ import makeWASocket, { Browsers, DisconnectReason, useMultiFileAuthState, fetchL
 import { Boom } from '@hapi/boom'
 import pino from 'pino'
 import { handleMessage } from './src/handler.js'
+import { handleMediaSearch } from './src/plugins/media-search.js'
 
 const logger = pino({ level: 'silent' })
 const sessions = './OaxacoSessions'
@@ -31,7 +32,10 @@ async function startBot() {
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
       if (type !== 'notify') return
       for (const message of messages) {
-        try { await handleMessage(sock, message) }
+        try {
+          const handled = await handleMediaSearch(sock, message)
+          if (!handled) await handleMessage(sock, message)
+        }
         catch (error) { console.error('Error procesando mensaje:', error?.message || error) }
       }
     })
