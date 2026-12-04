@@ -1,6 +1,7 @@
 import { topGuapos, topRanking } from './plugins/top.js'
 import { downloadContentFromMessage } from '@whiskeysockets/baileys'
 import sharp from 'sharp'
+import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { createVideoSoundSticker, sendRandomSoundEffect } from './plugins/sound-sticker.js'
 
 const prefix = process.env.PREFIX || '.'
@@ -15,6 +16,30 @@ const consejos = [
 ]
 
 const partidas = new Map()
+
+const mutedMembers = new Set()
+const muteFile = './data/muted-members.json'
+let muteDataReady = false
+
+async function loadMutedMembers() {
+  if (muteDataReady) return
+  muteDataReady = true
+  try {
+    const saved = JSON.parse(await readFile(muteFile, 'utf8'))
+    if (Array.isArray(saved)) for (const item of saved) if (typeof item === 'string') mutedMembers.add(item)
+  } catch (error) {
+    if (error?.code !== 'ENOENT') console.error('No se pudo leer la lista de silenciados:', error?.message || error)
+  }
+}
+
+async function saveMutedMembers() {
+  await mkdir('./data', { recursive: true })
+  const temp = muteFile + '.tmp'
+  await writeFile(temp, JSON.stringify([...mutedMembers], null, 2))
+  await rename(temp, muteFile)
+}
+
+const normalizeJid = value => String(value || '').replace(/:\\d+@/, '@')
 
 const preguntas = [
   { q: '¿Cuál es la capital de Oaxaca?', a: 'oaxaca de juarez', hint: 'Empieza con Oaxaca.' },
@@ -74,6 +99,8 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .promote @persona (dar admin)
 ┃ ✦ .demote @persona (quitar admin)
 ┃ ✦ .cerrar / .abrir (solo admins)
+┃ ✦ .kick @persona (expulsar)
+┃ ✦ .mute / .unmute @persona
 ╰━━━━━━━━━━━━━━━━━━╯
 🌺 Prefijo: ${prefix}`
 
@@ -92,6 +119,16 @@ export async function handleMessage(sock, msg) {
     || msg.message.imageMessage?.caption
     || msg.message.videoMessage?.caption
     || ''
+  if (isGroup) {
+    await loadMutedMembers()
+    const senderJid = normalizeJid(msg.key.participant || '')
+    const muteKey = jid + ':' + senderJid
+    if (senderJid && mutedMembers.has(muteKey)) {
+      try { await sock.sendMessage(jid, { delete: msg.key }) }
+      catch (error) { console.error('No se pudo borrar mensaje de usuario silenciado:', error?.message || error) }
+      return
+    }
+  }
   if (!body.startsWith(prefix)) return
 
   const [rawCommand, ...args] = body.slice(prefix.length).trim().split(/\s+/)
@@ -361,7 +398,7 @@ export async function handleMessage(sock, msg) {
     return reply('👤 *USUARIO*\\n🆔 ' + target + '\\n🛡️ Administrador: ' + adminText, { mentions: [target] })
   }
 
-  if (['promote', 'demote', 'cerrar', 'abrir'].includes(cmd)) {
+  if (['promote', 'demote', 'cerrar', 'abrir', 'kick', 'mute', 'unmute'].includes(cmd)) {
     if (!isGroup) return reply('Este comando solo funciona en grupos.')
     try {
       const metadata = await sock.groupMetadata(jid)
@@ -383,6 +420,29 @@ export async function handleMessage(sock, msg) {
       const member = metadata.participants?.find(p => normalizeJid(p.id) === normalizedTarget)
       if (!member) return reply('No encontré a esa persona en el grupo.')
       if (normalizedTarget === botJid) return reply('No puedo cambiar mi propio rol.')
+      if (cmd === 'kick') {
+        if (member.admin) return reply('No expulsaré a otro administrador.')
+        await sock.groupParticipantsUpdate(jid, [member.id], 'remove')
+        return reply('👢 Se retiró a la persona del grupo.')
+      }
+      await loadMutedMembers()
+      const muteKey = jid + ':' + normalizedTarget
+      if (cmd === 'mute') {
+        if (member.admin) return reply('No puedo silenciar a un administrador.')
+        if (mutedMembers.has(muteKey)) return reply('Esa persona ya está silenciada.')
+        mutedMembers.add(muteKey)
+        try { await saveMutedMembers() } catch (error) {
+          mutedMembers.delete(muteKey)
+          throw error
+        }
+        return reply('🔇 Persona silenciada. El bot borrará sus mensajes mientras siga en la lista.')
+      }
+      if (cmd === 'unmute') {
+        if (!mutedMembers.has(muteKey)) return reply('Esa persona no está silenciada.')
+        mutedMembers.delete(muteKey)
+        await saveMutedMembers()
+        return reply('🔊 Silencio retirado. Sus mensajes volverán a permitirse.')
+      }
       const action = cmd === 'promote' ? 'promote' : 'demote'
       if (action === 'promote' && member.admin) return reply('Esa persona ya es administradora.')
       if (action === 'demote' && !member.admin) return reply('Esa persona no es administradora.')
