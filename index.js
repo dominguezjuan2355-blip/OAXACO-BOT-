@@ -23,6 +23,7 @@ async function startBot() {
       generateHighQualityLinkPreview: true
     })
 
+    let pairingRequested = false
     sock.ev.on('creds.update', saveCreds)
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
       if (type !== 'notify') return
@@ -32,23 +33,24 @@ async function startBot() {
       }
     })
 
-    if (!state.creds.registered && process.env.BOT_NUMBER) {
-      setTimeout(async () => {
+    sock.ev.on('connection.update', async ({ connection, qr, lastDisconnect }) => {
+      if (!state.creds.registered && process.env.BOT_NUMBER && !pairingRequested && (connection === 'connecting' || qr)) {
+        pairingRequested = true
         try {
           const number = process.env.BOT_NUMBER.replace(/[^0-9]/g, '')
           const code = await sock.requestPairingCode(number)
           console.log('Código de vinculación de OAXACO BOT:', code)
         } catch (error) {
+          pairingRequested = false
           console.error('No se pudo generar el código:', error?.message || error)
         }
-      }, 3000)
-    }
+      }
 
-    sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
       if (connection === 'open') console.log('OAXACO BOT conectado.')
       if (connection === 'close') {
         const status = new Boom(lastDisconnect?.error)?.output?.statusCode
         starting = false
+        console.error('Conexión cerrada. Código:', status || 'desconocido', 'Detalle:', lastDisconnect?.error?.message || 'sin detalle')
         if (status !== DisconnectReason.loggedOut) {
           console.log('Conexión cerrada; reintentando...')
           setTimeout(() => startBot().catch(console.error), 3000)
