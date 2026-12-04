@@ -138,11 +138,13 @@ async function connectSubBot(number, notifySock = mainSocket, notifyJid = null, 
         sock._isOpen = false
         if (sockets.get(number) === sock) sockets.delete(number)
         const status = new Boom(lastDisconnect?.error)?.output?.statusCode
-        if (status === DisconnectReason.loggedOut) {
-          console.error('Subbot ' + number + ' cerró sesión. Su carpeta se conservó.')
+        if (status === DisconnectReason.loggedOut || !state.creds.registered) {
+          const reason = status === DisconnectReason.loggedOut ? 'cerró sesión' : 'no terminó la vinculación'
+          console.error('Subbot ' + number + ' ' + reason + '. Su carpeta se conservó.')
           if (notifySock && notifyJid) {
-            notifySock.sendMessage(notifyJid, { text: '⚠️ El subbot ' + number + ' cerró sesión. Su sesión guardada se conservó.' }).catch(() => {})
+            notifySock.sendMessage(notifyJid, { text: '⚠️ El subbot ' + number + ' ' + reason + '. Su sesión guardada se conservó.' }).catch(() => {})
           }
+          resolvePairing({ status: 'error', sock, code: null, error: reason })
           return
         }
         const previous = retryTimers.get(number)
