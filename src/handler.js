@@ -316,12 +316,18 @@ export async function handleMessage(sock, msg) {
 
   if (cmd === 'uptime') return reply('⏱️ Tiempo activo: ' + formatDuration(process.uptime()))
 
-  if (cmd === 'top' || cmd === 'topg') {
+  if (['top', 'topg', 'topguapos', 'topguapas', 'topcrush', 'topmemes'].includes(cmd)) {
     if (!isGroup) return reply('Este comando funciona en grupos.')
+    const presets = {
+      topguapos: 'más guapos',
+      topguapas: 'más guapas',
+      topcrush: 'crush del grupo',
+      topmemes: 'más memes'
+    }
     const parts = argumentText.trim().split(/\s+/).filter(Boolean)
     let limit = 10
     if (parts[0] && /^\d+$/.test(parts[0])) limit = Math.min(10, Math.max(1, Number(parts.shift())))
-    const reason = parts.join(' ') || 'usuarios aleatorios'
+    const reason = presets[cmd] || parts.join(' ') || 'usuarios aleatorios'
     return topRanking(sock, msg, reason, limit)
   }
 
