@@ -169,7 +169,7 @@ export async function handleMediaSearch(sock, msg) {
         '🎧 YouTube Music: https://music.youtube.com/search?q=' + search,
         '🍎 Apple Music: https://music.apple.com/search?term=' + search,
         '🟢 Spotify: https://open.spotify.com/search/' + search
-      ].join('\\n')
+      ].join('\n')
 
       // Busca una grabación completa cuya ficha publique una licencia identificable.
       try {
@@ -188,7 +188,7 @@ export async function handleMediaSearch(sock, msg) {
           const info = page.imageinfo?.[0]
           const metadata = info?.extmetadata || {}
           const license = String(metadata.LicenseShortName?.value || '').replace(/<[^>]*>/g, '').trim()
-          if (!info?.url || !/^audio\\/(mpeg|ogg|opus|wav|flac)$/i.test(info.mime || '') || !license) continue
+          if (!info?.url || !/^audio\/(mpeg|ogg|opus|wav|flac)$/i.test(info.mime || '') || !license) continue
           try {
             const { buffer, type } = await fetchBuffer(info.url, MAX_AUDIO_BYTES, 'audio/')
             await sock.sendMessage(jid, {
@@ -197,11 +197,10 @@ export async function handleMediaSearch(sock, msg) {
               fileName: String(page.title || 'audio').replace(/^File:/, '').slice(0, 90),
               ptt: false
             }, { quoted: msg })
-            await reply('🎵 *UN AUDIO COMPLETO*
-' +
+            await reply('🎵 *UN AUDIO COMPLETO*\n' +
               String(page.title || audioQuery).replace(/^File:/, '').slice(0, 140) +
-              '\\nLicencia publicada: ' + license +
-              '\\nFuente: ' + (info.descriptionurl || 'https://commons.wikimedia.org/'))
+              '\nLicencia publicada: ' + license +
+              '\nFuente: ' + (info.descriptionurl || 'https://commons.wikimedia.org/'))
             return true
           } catch (error) {
             console.error('No se pudo enviar audio libre de Commons:', error?.message || error)
@@ -211,7 +210,7 @@ export async function handleMediaSearch(sock, msg) {
         console.error('Búsqueda de audio con licencia abierta no disponible:', error?.message || error)
       }
 
-      await reply('🎵 No encontré una grabación completa con licencia abierta para enviar. No puedo descargar canciones comerciales sin autorización. Escúchala completa en un servicio oficial:\\n' + officialLinks)
+      await reply('🎵 No encontré una grabación completa con licencia abierta para enviar. No puedo descargar canciones comerciales sin autorización. Escúchala completa en un servicio oficial:\n' + officialLinks)
       return true
     }
 
