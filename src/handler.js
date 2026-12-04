@@ -103,8 +103,7 @@ const chistes = [
 
 const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .menu
-┃ ✦ .pin (fijar mensaje respondido)
-┃ ✦ .unpin (desfijar mensaje respondido)
+┃ ✦ .pin búsqueda (buscar imágenes en Pinterest)
 ┃ ✦ .play canción/artista (buscar música)
 ┃ ✦ .play2 título (buscar video)
 ┃ ✦ .ping
@@ -218,33 +217,47 @@ export async function handleMessage(sock, msg) {
     return reply((cmd === 'play' ? '🎵 *Búsqueda de música*' : '🎬 *Búsqueda de videos*') + '\\n' + argumentText.trim() + '\\n' + url + '\\n\\nAbre el resultado oficial para reproducirlo. Este comando no descarga contenido.')
   }
 
-  if (cmd === 'pin' || cmd === 'unpin') {
-    if (!isGroup) return reply('Este comando solo funciona en grupos.')
-    const context = msg.message.extendedTextMessage?.contextInfo
-    if (!context?.stanzaId || !context?.quotedMessage) return reply('Responde al mensaje que quieres fijar o desfijar y escribe .pin o .unpin.')
+  if (cmd === 'pin') {
+    const query = argumentText.trim()
+    if (!query) return reply('📌 Escribe qué imagen quieres buscar. Ejemplo: .pin anime Oaxaca')
     try {
-      const metadata = await sock.groupMetadata(jid)
-      const sender = normalizeJid(msg.key.participant || '')
-      const botJid = normalizeJid(sock.user?.id || '')
-      const actor = metadata.participants?.find(p => normalizeJid(p.id) === sender)
-      const bot = metadata.participants?.find(p => normalizeJid(p.id) === botJid)
-      if (!actor?.admin) return reply('⛔ Solo los administradores pueden fijar o desfijar mensajes.')
-      if (!bot?.admin) return reply('⚠️ Necesito ser administrador para fijar mensajes en este grupo.')
-      const quoted = {
-        key: {
-          remoteJid: jid,
-          id: context.stanzaId,
-          participant: context.participant || undefined,
-          fromMe: Boolean(context.fromMe)
+      const endpoint = 'https://id.pinterest.com/resource/BaseSearchResource/get/?source_url=%2Fsearch%2Fpins%2F%3Fq%3D' + encodeURIComponent(query) + '%26rs%3Dtyped&data=' + encodeURIComponent(JSON.stringify({
+        options: {
+          query,
+          scope: 'pins',
+          page_size: 10,
+          rs: 'typed',
+          auto_correction_disabled: false
         },
-        message: context.quotedMessage
+        context: {}
+      }))
+      const response = await fetch(endpoint, {
+        headers: {
+          accept: 'application/json, text/javascript, */*; q=0.01',
+          referer: 'https://www.pinterest.com/',
+          'user-agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36',
+          'x-requested-with': 'XMLHttpRequest'
+        },
+        signal: AbortSignal.timeout(15000)
+      })
+      if (!response.ok) throw new Error('Pinterest respondió HTTP ' + response.status)
+      const data = await response.json()
+      const pins = data?.resource_response?.data?.results
+      const results = Array.isArray(pins) ? pins.map(item => ({
+        url: item?.images?.orig?.url || item?.images?.['736x']?.url || item?.images?.['474x']?.url,
+        title: item?.title || 'Imagen de Pinterest',
+        link: item?.id ? 'https://www.pinterest.com/pin/' + item.id + '/' : 'https://www.pinterest.com/'
+      })).filter(item => item.url).slice(0, 4) : []
+      if (!results.length) return reply('No encontré imágenes para: ' + query)
+      await reply('📌 *PINTEREST*\n🔎 Búsqueda: ' + query + '\n🖼️ Resultados: ' + results.length)
+      for (const item of results) {
+        await sock.sendMessage(jid, { image: { url: item.url }, caption: item.title + '\n' + item.link }, { quoted: msg })
       }
-      await sock.sendMessage(jid, { pin: { type: cmd === 'pin' ? 1 : 2, time: 86400 } }, { quoted })
-      return reply(cmd === 'pin' ? '📌 Mensaje fijado durante 24 horas.' : '📍 Solicitud para desfijar el mensaje enviada.')
     } catch (error) {
-      console.error('Error fijando mensaje:', error?.message || error)
-      return reply('No pude fijar/desfijar el mensaje. Verifica los permisos y que WhatsApp admita esta acción.')
+      console.error('Error en .pin:', error?.message || error)
+      return reply('No pude buscar imágenes ahora. Pinterest puede limitar las búsquedas; inténtalo más tarde.')
     }
+    return
   }
 
   if (cmd === 'uptime') return reply('⏱️ Tiempo activo: ' + formatDuration(process.uptime()))
