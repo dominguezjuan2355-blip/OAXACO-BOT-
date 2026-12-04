@@ -195,44 +195,8 @@ export async function handleMessage(sock, msg) {
       return reply(menu)
     }
   }
-  if (cmd === 'olvidaria' || cmd === 'resetia') {
-    const sender = msg.key.participant || jid
-    aiHistory.delete(jid + ':' + sender)
-    return reply('🧠 Listo. Borré el contexto de esta conversación contigo.')
-  }
-
-  if (['ia', 'gemini', 'chatgpt', 'bot'].includes(cmd)) {
-    if (!argumentText.trim()) return reply('🧠 Dime qué quieres platicar. Ejemplo: .ia cuéntame un chiste de programadores')
-    const sender = msg.key.participant || jid
-    const historyKey = jid + ':' + sender
-    const history = aiHistory.get(historyKey) || []
-    const prompt = [
-      'Eres OAXACO BOT, un asistente conversacional para WhatsApp. Habla en español mexicano natural, con humor ligero, ingenio, respuestas útiles y personalidad divertida. No fuerces slang en cada frase. Sé breve salvo que te pidan detalle. No inventes datos. No generes contenido sexual explícito ni contenido peligroso.',
-      ...history.map(item => (item.role === 'user' ? 'Usuario: ' : 'OAXACO BOT: ') + item.text),
-      'Usuario: ' + argumentText.trim().slice(0, 1200),
-      'OAXACO BOT:'
-    ].join('\n')
-    try {
-      const response = await fetch('https://fix.dix.lat/api/gemini?text=' + encodeURIComponent(prompt), {
-        headers: { 'accept': 'application/json', 'user-agent': 'OAXACO-BOT/1.0' },
-        signal: AbortSignal.timeout(30000)
-      })
-      if (!response.ok) throw new Error('Servicio IA respondió HTTP ' + response.status)
-      const data = await response.json()
-      const answer = [data?.response, data?.result, data?.data, data?.reply]
-        .find(value => typeof value === 'string' && value.trim())
-      if (!answer) throw new Error('El servicio IA no devolvió una respuesta')
-      const cleanAnswer = answer.trim().slice(0, 3500)
-        .replace(/^#{1,6}\s+(.+)$/gm, '*$1*')
-        .replace(/\*\*(.*?)\*\*/g, '*$1*')
-      history.push({ role: 'user', text: argumentText.trim().slice(0, 1200) })
-      history.push({ role: 'assistant', text: cleanAnswer })
-      aiHistory.set(historyKey, history.slice(-8))
-      return reply('🌵 *OAXACO IA*\n\n' + cleanAnswer)
-    } catch (error) {
-      console.error('Error en IA conversacional:', error?.message || error)
-      return reply('😿 Mi cerebro anda sin señal. La IA externa no respondió; inténtalo más tarde.')
-    }
+  if (['ia', 'gemini', 'chatgpt', 'bot', 'olvidaria', 'resetia'].includes(cmd)) {
+    return reply('🧠 La IA conversacional está pendiente de conectar un proveedor verificado que permita este tipo de bot y a sus usuarios. No voy a enviar tus mensajes a un servicio externo sin verificar sus condiciones.')
   }
 
   if (cmd === 'ping') return reply('🏜️ OAXACO BOT activo.')
