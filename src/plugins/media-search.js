@@ -1,5 +1,6 @@
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024
+const MAX_VIDEO_BYTES = 48 * 1024 * 1024
 const MAX_SOCIAL_VIDEO_BYTES = 48 * 1024 * 1024
 
 async function fetchJson(url, timeout = 15000) {
@@ -53,23 +54,26 @@ async function fetchSocialMedia(url) {
 export async function handleMediaSearch(sock, msg) {
   const jid = msg.key.remoteJid
   const body = msg.message?.conversation || msg.message?.extendedTextMessage?.text || ''
-  const match = body.match(/^\.(play|audio|tiktok|tt|instagram|ig|reels|reel)\s*([\s\S]*)$/i)
+  const match = body.match(/^\.(play|audio|play2|video|tiktok|tt|instagram|ig|reels|reel)\s*([\s\S]*)$/i)
   if (!match) return false
 
   const command = match[1].toLowerCase()
   const query = (match[2] || '').trim()
   const isAudio = command === 'play' || command === 'audio'
+  const isVideo = command === 'play2' || command === 'video'
   const isSocial = ['tiktok', 'tt', 'instagram', 'ig', 'reels', 'reel'].includes(command)
   const socialPlatform = ['tiktok', 'tt'].includes(command) ? 'tiktok' : 'instagram'
-  const isImage = !isAudio && !isSocial
+  const isImage = !isAudio && !isVideo && !isSocial
   const reply = text => sock.sendMessage(jid, { text }, { quoted: msg })
 
   if (!query) {
     await reply(isAudio
       ? '🎵 Escribe canción y artista. Ejemplo: .play Viva la Vida Coldplay'
-      : isSocial
-        ? (socialPlatform === 'tiktok' ? '🎬 Pega el enlace de un TikTok. Ejemplo: .tt https://www.tiktok.com/@usuario/video/...' : '📸 Pega el enlace de un Reel o publicación pública. Ejemplo: .ig https://www.instagram.com/reel/...')
-        : '📌 Escribe qué imagen quieres. Ejemplo: .pin paisaje de Oaxaca')
+      : isVideo
+        ? '🎬 Escribe el tema del video. Buscaré videos libres o con licencia abierta. Ejemplo: .play2 naturaleza'
+        : isSocial
+          ? (socialPlatform === 'tiktok' ? '🎬 Pega el enlace de un TikTok. Ejemplo: .tt https://www.tiktok.com/@usuario/video/...' : '📸 Pega el enlace de un Reel o publicación pública. Ejemplo: .ig https://www.instagram.com/reel/...')
+          : '📌 Escribe qué imagen quieres. Ejemplo: .pin paisaje de Oaxaca')
     return true
   }
 
@@ -115,6 +119,41 @@ export async function handleMediaSearch(sock, msg) {
       }
       if (!sent) throw new Error('No se pudo descargar ningún archivo. Puede ser privado, eliminado o no compatible.')
       await reply('✅ Envié ' + sent + ' archivo(s) de ' + (socialPlatform === 'tiktok' ? 'TikTok.' : 'Instagram.'))
+      return true
+    }
+
+    if (isVideo) {
+      const params = {
+        action: 'query',
+        generator: 'search',
+        gsrsearch: query + ' filetype:video',
+        gsrnamespace: '6',
+        gsrlimit: '10',
+        prop: 'imageinfo',
+        iiprop: 'url|mime|extmetadata'
+      }
+      const data = await fetchJson(commonsApi(params), 20000)
+      const pages = Object.values(data.query?.pages || {})
+      for (const page of pages) {
+        const info = page.imageinfo?.[0]
+        if (!info?.url || !/^video\\/(mp4|webm)$/i.test(info.mime || '')) continue
+        try {
+          const { buffer, type } = await fetchBuffer(info.url, MAX_VIDEO_BYTES, 'video/')
+          const license = info.extmetadata?.LicenseShortName?.value?.replace(/<[^>]*>/g, '') || 'Licencia indicada por Wikimedia Commons'
+          await sock.sendMessage(jid, {
+            video: buffer,
+            mimetype: type,
+            caption: '🎬 *VIDEO DE WIKIMEDIA COMMONS*\\n' +
+              String(page.title || 'Video').replace(/^File:/, '').slice(0, 150) +
+              '\\nLicencia: ' + license +
+              '\\nFuente: ' + (info.descriptionurl || 'https://commons.wikimedia.org/')
+          }, { quoted: msg })
+          return true
+        } catch (error) {
+          console.error('No se pudo enviar video de Commons:', error?.message || error)
+        }
+      }
+      await reply('😿 No encontré un video MP4/WebM libre que pueda enviar para: ' + query + '. Prueba con otras palabras.')
       return true
     }
 
@@ -235,7 +274,9 @@ export async function handleMediaSearch(sock, msg) {
     console.error('Error en búsqueda multimedia:', error?.message || error)
     await reply(isAudio
       ? '😿 No pude buscar o enviar audios ahora. Inténtalo de nuevo en un momento.'
-      : isSocial
+      : isVideo
+        ? '😿 No pude buscar o enviar videos ahora. Inténtalo de nuevo en un momento.'
+        : isSocial
         ? '😿 No pude procesar ese enlace. Comprueba que sea público y vuelve a intentarlo.'
         : '😿 No pude buscar o enviar imágenes ahora. Inténtalo de nuevo en un momento.')
     return true
