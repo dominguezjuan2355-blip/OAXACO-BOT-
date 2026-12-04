@@ -139,6 +139,7 @@ const menu = [
   '┃ ✦ .buenosdias / .noches',
   '┃ ✦ .kiss / .love / .hug / .abrazo',
   '┃ ✦ .dance / .wave / .pat',
+  '┃ ✦ .highfive / .choca',
   '┃ ✦ .ppt piedra | papel | tijera',
   '┃ ✦ .trivia / .responder / .adivina',
   '┃ ✦ .acertijo / .solucion / .cineemoji / .cine',
@@ -621,7 +622,7 @@ export async function handleMessage(sock, msg) {
     return reply(guess < game.number ? '⬆️ Es más alto.' : '⬇️ Es más bajo.')
   }
 
-  if (['abrazo', 'hug', 'kiss', 'beso', 'love', 'amor'].includes(cmd)) {
+  if (['abrazo', 'hug', 'kiss', 'beso', 'love', 'amor', 'highfive', 'choca'].includes(cmd)) {
     const context = msg.message.extendedTextMessage?.contextInfo
     const target = context?.mentionedJid?.[0] || context?.participant
     const sender = msg.key.participant || msg.key.remoteJid
@@ -631,7 +632,9 @@ export async function handleMessage(sock, msg) {
       kiss: { emoji: '😘', verb: 'le manda un beso a', clips: ['https://media.tenor.com/J7eGDvGeP9IAAAPo/enage-kiss-anime-hug.mp4'] },
       beso: { emoji: '😘', verb: 'le manda un beso a', clips: ['https://media.tenor.com/J7eGDvGeP9IAAAPo/enage-kiss-anime-hug.mp4'] },
       love: { emoji: '💗', verb: 'le demuestra cariño a', clips: ['https://media.tenor.com/RXbJCXFnwIwAAAPo/hugs-anime.mp4', 'https://media.tenor.com/SYsRdiK-T7gAAAPo/hug-anime.mp4'] },
-      amor: { emoji: '💗', verb: 'le demuestra cariño a', clips: ['https://media.tenor.com/RXbJCXFnwIwAAAPo/hugs-anime.mp4'] }
+      amor: { emoji: '💗', verb: 'le demuestra cariño a', clips: ['https://media.tenor.com/RXbJCXFnwIwAAAPo/hugs-anime.mp4'] },
+      highfive: { emoji: '🙌', verb: 'choca los cinco con', clips: ['https://media.tenor.com/9vR2kK7p4gAAAAPo/anime-high-five.mp4'] },
+      choca: { emoji: '🙌', verb: 'choca los cinco con', clips: ['https://media.tenor.com/9vR2kK7p4gAAAAPo/anime-high-five.mp4'] }
     }
     const action = actions[cmd]
     const recipient = target || sender
