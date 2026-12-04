@@ -124,6 +124,7 @@ const menu = [
   '┃ ✦ .play / .audio canción o enlace MP3 autorizado',
   '┃ ✦ .tiktok / .tt enlace de TikTok',
   '┃ ✦ .instagram / .ig / .reel enlace de Instagram',
+  '┃ ✦ .facebook / .fb / .fbdl enlace público de Facebook',
   '┃ ✦ .play2 / .video busca y envía videos libres/CC',
   '┃ ✦ .ping',
   '┃ ✦ .uptime',
