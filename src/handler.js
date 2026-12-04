@@ -99,7 +99,20 @@ const chistes = [
   '¿Qué le dijo un techo a otro? Techo de menos.',
   '¿Por qué el libro de matemáticas estaba triste? Porque tenía muchos problemas.',
   '¿Qué hace una computadora cuando tiene frío? Cierra Windows.',
-  '¿Cuál es el colmo de un jardinero? Que siempre lo dejen plantado.'
+  '¿Cuál es el colmo de un jardinero? Que siempre lo dejen plantado.',
+  'Mi cartera y yo tenemos una relación a distancia: nunca nos vemos.',
+  'Le dije a mi celular que necesitaba espacio… y borró mis fotos.',
+  '¿Qué hace una vaca cuando sale el sol? Sombra.',
+  'El Wi-Fi y yo somos iguales: cuando más me necesitan, me desconecto.',
+  '¿Qué le dijo un semáforo a otro? No me mires, me estoy cambiando.',
+  'Fui a comprar paciencia, pero se había agotado.',
+  'Mi cama y yo somos compatibles, pero el despertador no acepta la relación.',
+  '¿Qué hace un pez? Nada. ¿Y el otro? Nada también.',
+  'No soy flojo, estoy en modo ahorro de energía.',
+  'Quise organizar mi vida, pero no encontré dónde va cada cosa.',
+  '¿Por qué el tomate se puso rojo? Porque vio la ensalada.',
+  'El lunes debería venir con botón de omitir.',
+  'Mi memoria es buenísima… se me olvidó para qué entré aquí.'
 ]
 
 const menu = [
@@ -130,6 +143,7 @@ const menu = [
   '┃ ✦ .trivia / .responder / .adivina',
   '┃ ✦ .acertijo / .solucion / .cineemoji / .cine',
   '┃ ✦ .verdadfalso / .vf respuesta',
+  '┃ ✦ .ship @persona / .parejas',
   '┃',
   '┃ 👥 GRUPOS',
   '┃ ✦ .infogrupo / .admins / .linkgrupo / .id',
@@ -608,6 +622,39 @@ export async function handleMessage(sock, msg) {
       : action.emoji + ' @' + recipient.split('@')[0] + ' recibe cariño del bot. No te emociones, es gratis 😂'
     return sock.sendMessage(jid, { video: { url: action.clips[Math.floor(Math.random() * action.clips.length)] }, gifPlayback: true, caption, mentions }, { quoted: msg })
   }
+  if (cmd === 'ship' || cmd === 'parejas' || cmd === 'pareja' || cmd === 'formarpareja') {
+    if (!isGroup) return reply('💞 Este comando funciona en grupos.')
+    try {
+      const metadata = await sock.groupMetadata(jid)
+      const mentions = msg.message.extendedTextMessage?.contextInfo?.mentionedJid || []
+      let pair = mentions.slice(0, 2).map(normalizeJid)
+      if (pair.length === 1) pair.unshift(normalizeJid(msg.key.participant || ''))
+      if (pair.length < 2) {
+        const pool = (metadata.participants || [])
+          .map(p => normalizeJid(p.id))
+          .filter(id => id && id !== normalizeJid(sock.user?.id || ''))
+        if (pool.length < 2) return reply('No hay suficientes participantes para el ship.')
+        pair = pool.sort(() => Math.random() - 0.5).slice(0, 2)
+      }
+      if (pair[0] === pair[1]) return reply('😂 No puedes hacer ship contigo mismo. Busca cómplice.')
+      const percent = 50 + Math.floor(Math.random() * 51)
+      const bars = '💗'.repeat(Math.round(percent / 10)) + '🤍'.repeat(10 - Math.round(percent / 10))
+      const messages = [
+        'El comité de chismes ya hizo sus cálculos. 😂',
+        'No es oficial, pero el algoritmo anda de metiche. 👀',
+        'La química la decide el azar, no nos demanden. 🌵',
+        'Cupido pidió vacaciones, así que me tocó trabajar. 🏹'
+      ]
+      const caption = '💞 *SHIP DEL GRUPO*\n\n@' + pair[0].split('@')[0] + '  ×  @' + pair[1].split('@')[0] +
+        '\n\n' + bars + '\n*Compatibilidad ficticia: ' + percent + '%*\n\n' +
+        messages[Math.floor(Math.random() * messages.length)] + '\n_Solo por diversión; el porcentaje es aleatorio._'
+      return sock.sendMessage(jid, { text: caption, mentions: pair }, { quoted: msg })
+    } catch (error) {
+      console.error('Error en .ship:', error?.message || error)
+      return reply('No pude armar el ship ahora. Inténtalo otra vez.')
+    }
+  }
+
   if (cmd === 'infogrupo') {
     if (!isGroup) return reply('Este comando solo funciona en grupos.')
     const metadata = await sock.groupMetadata(jid)
