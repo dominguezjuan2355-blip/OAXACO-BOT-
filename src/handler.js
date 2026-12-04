@@ -104,8 +104,8 @@ const chistes = [
 const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .menu
 ┃ ✦ .pin búsqueda (buscar imágenes en Pinterest)
-┃ ✦ .play canción/artista (buscar música)
-┃ ✦ .play2 título (buscar video)
+┃ ✦ .play canción/artista o enlace MP3 autorizado
+┃ ✦ .play2 título o enlace MP4 autorizado
 ┃ ✦ .ping
 ┃ ✦ .uptime
 ┃
@@ -203,20 +203,56 @@ export async function handleMessage(sock, msg) {
   const argumentText = args.join(' ')
   const reply = (text, extra = {}) => sock.sendMessage(jid, { text, ...extra }, { quoted: msg })
 
-  if (cmd === 'menu' || cmd === 'help') return reply(menu)
+  if (cmd === 'menu' || cmd === 'help') {
+    try {
+      const menuGif = await readFile('./assets/menu.gif')
+      return sock.sendMessage(jid, { image: menuGif, caption: menu }, { quoted: msg })
+    } catch (error) {
+      if (error?.code !== 'ENOENT') console.error('No se pudo cargar assets/menu.gif:', error?.message || error)
+      return reply(menu)
+    }
+  }
   if (cmd === 'ping') return reply('🏜️ OAXACO BOT activo.')
 
   if (cmd === 'play' || cmd === 'play2') {
-    if (!argumentText.trim()) return reply(cmd === 'play'
-      ? '🎵 Escribe una canción o artista. Ejemplo: .play Natalia Lafourcade'
-      : '🎬 Escribe el nombre del video. Ejemplo: .play2 Oaxaca turismo')
-    const query = encodeURIComponent(argumentText.trim())
-    const url = cmd === 'play'
+    const input = argumentText.trim()
+    if (!input) return reply(cmd === 'play'
+      ? '🎵 Usa .play canción/artista o pega un enlace directo a un MP3 autorizado.'
+      : '🎬 Usa .play2 título o pega un enlace directo a un MP4 autorizado.')
+
+    const isAudio = cmd === 'play'
+    const directMedia = /^https:\/\//i.test(input) && /\.(mp3|m4a|ogg|opus|wav|mp4|webm)(?:[?#].*)?$/i.test(input)
+    if (directMedia) {
+      const isVideo = /\.(mp4|webm)(?:[?#].*)?$/i.test(input)
+      if ((isAudio && isVideo) || (!isAudio && !isVideo)) {
+        return reply(isAudio ? 'Ese enlace parece ser un video, no audio.' : 'Ese enlace parece ser audio, no video.')
+      }
+      try {
+        const response = await fetch(input, { signal: AbortSignal.timeout(25000), headers: { 'user-agent': 'OAXACO-BOT/1.0' } })
+        if (!response.ok) throw new Error('HTTP ' + response.status)
+        const type = response.headers.get('content-type') || ''
+        if (type && !(isAudio ? type.startsWith('audio/') || type === 'application/octet-stream' : type.startsWith('video/') || type === 'application/octet-stream')) {
+          throw new Error('El servidor no entregó un archivo multimedia válido.')
+        }
+        const declaredLength = Number(response.headers.get('content-length') || 0)
+        const limit = isAudio ? 16 * 1024 * 1024 : 48 * 1024 * 1024
+        if (declaredLength > limit) throw new Error('El archivo supera el límite permitido.')
+        const buffer = Buffer.from(await response.arrayBuffer())
+        if (!buffer.length || buffer.length > limit) throw new Error('El archivo está vacío o supera el límite permitido.')
+        return isAudio
+          ? sock.sendMessage(jid, { audio: buffer, mimetype: type.startsWith('audio/') ? type : 'audio/mpeg', fileName: 'audio' }, { quoted: msg })
+          : sock.sendMessage(jid, { video: buffer, mimetype: type.startsWith('video/') ? type : 'video/mp4', caption: '🎬 Video' }, { quoted: msg })
+      } catch (error) {
+        console.error('Error descargando archivo autorizado:', error?.message || error)
+        return reply('No pude descargar ese archivo: ' + String(error?.message || 'error desconocido').slice(0, 180))
+      }
+    }
+    const query = encodeURIComponent(input)
+    const url = isAudio
       ? 'https://music.youtube.com/search?q=' + query
       : 'https://www.youtube.com/results?search_query=' + query
-    return reply((cmd === 'play' ? '🎵 *Búsqueda de música*' : '🎬 *Búsqueda de videos*') + '\n' + argumentText.trim() + '\n' + url + '\n\nAbre el resultado oficial para reproducirlo. Este comando no descarga contenido.')
+    return reply((isAudio ? '🎵 *Búsqueda de música*' : '🎬 *Búsqueda de videos*') + '\n' + input + '\n' + url + '\n\nPara enviar un archivo, pega un enlace directo a un MP3/MP4 que tengas permiso de descargar.')
   }
-
   if (cmd === 'pin') {
     const query = argumentText.trim()
     if (!query) return reply('📌 Escribe qué imagen quieres buscar. Ejemplo: .pin anime Oaxaca')
