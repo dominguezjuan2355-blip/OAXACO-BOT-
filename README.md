@@ -1,25 +1,43 @@
-# OAXACO BOT
+# OAXACO BOT 🌵
 
-Bot de WhatsApp inspirado en anime y en Oaxaca.
-
-## Estado
-
-Proyecto en preparación. Los módulos se añadirán y probarán antes de anunciar que están disponibles.
+Bot de WhatsApp con temática de Oaxaca y anime.
 
 ## Requisitos
 
-- Node.js 22 o superior
-- Una cuenta de WhatsApp para vincular el bot
+- Node.js 22 o superior.
+- Una cuenta de WhatsApp para vincular el bot.
+- El bot debe ser administrador del grupo para ejecutar acciones de moderación.
+
+## Preparación
+
+1. Instala las dependencias con `npm install`.
+2. Copia `.env.example` a `.env`.
+3. En `.env`, configura `BOT_NUMBER` con tu número en formato internacional, solo dígitos y sin el signo +.
+4. Ejecuta `npm run check` para revisar sintaxis.
+5. Ejecuta `npm start`.
+6. Si aparece el código de vinculación, introdúcelo en WhatsApp desde **Dispositivos vinculados → Vincular dispositivo → Vincular con número de teléfono**.
+
+No compartas el código de vinculación ni la carpeta `OaxacoSessions`.
+
+## Comandos principales
+
+- General: `.menu`, `.ping`, `.uptime`, `.id`, `.userinfo`, `.getpp`.
+- Imágenes y stickers: `.pin búsqueda`, `.sticker`, `.toimg`, `.sa`.
+- Búsquedas: `.play canción`, `.play2 video`.
+- Diversión: `.top`, `.topg`, `.8ball`, `.moneda`, `.dado`, `.elegir`, `.chiste`, `.meme`, `.ppt`, `.trivia`, `.adivina`, reacciones anime y `.consejo`.
+- Grupo: `.infogrupo`, `.admins`, `.linkgrupo`, `.encuesta`, `.setname`, `.setdesc`, `.cerrar`, `.abrir`, `.promote`, `.demote`, `.kick`, `.mute`, `.unmute`, `.warn`, `.warnings`, `.delwarn`, `.resetwarn`, `.antilink on/off`, `.del`.
+
+## Notas importantes
+
+- `.play` y `.play2` abren búsquedas oficiales; no descargan contenido.
+- `.pin` consulta Pinterest; el servicio puede limitar o bloquear solicitudes.
+- `.mute` es una moderación del bot: elimina mensajes de la persona silenciada mientras el bot está conectado.
+- `.sa` sin video genera un efecto de sonido. Al responder a un video, intenta crear un sticker animado con el audio del video (máximo 25 segundos). El sticker con audio usa un formato no oficial de WhatsApp y puede no ser compatible con todos los clientes.
+- Los módulos heredados de `modules/` son archivos de referencia y no todos están conectados al manejador principal.
+- La revisión automática de GitHub comprueba sintaxis e instalación de dependencias; no sustituye una prueba real de WhatsApp.
 
 ## Seguridad
 
-No subas credenciales, códigos de vinculación ni archivos de sesión al repositorio.
-
-
-## Comando .sa
-
-- `.sa` sin archivo: genera y envía un efecto de sonido aleatorio.
-- `.sa` respondiendo a un video: crea un sticker animado que lleva el audio original del video, con un máximo de 25 segundos.
-- Los modos son independientes: las imágenes no activan `.sa`.
-- El sticker con sonido usa una extensión no oficial del protocolo de WhatsApp y puede dejar de funcionar si WhatsApp cambia el formato.
-- FFmpeg se instala automáticamente como dependencia mediante `ffmpeg-static`.
+- Nunca subas `.env`, códigos de vinculación ni archivos de sesión.
+- No compartas la carpeta `OaxacoSessions`.
+- No uses los comandos de moderación sin autorización del grupo.
