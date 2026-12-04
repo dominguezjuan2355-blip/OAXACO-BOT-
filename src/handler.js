@@ -143,6 +143,7 @@ const menu = [
   '┃ ✦ .trivia / .responder / .adivina',
   '┃ ✦ .acertijo / .solucion / .cineemoji / .cine',
   '┃ ✦ .verdadfalso / .vf respuesta',
+  '┃ ✦ .reto (reto creativo y seguro)',
   '┃ ✦ .ship @persona / .parejas',
   '┃',
   '┃ 👥 GRUPOS',
@@ -555,6 +556,24 @@ export async function handleMessage(sock, msg) {
     if (!['verdadero', 'falso'].includes(answer)) return reply('Responde únicamente: .vf verdadero  o  .vf falso')
     juegosExtra.delete(gameKey)
     return reply((answer === game.answer ? '✅ ¡Correcto!' : '❌ Incorrecto.') + '\n' + game.note)
+  }
+
+  if (cmd === 'reto' || cmd === 'dare') {
+    const challenges = [
+      'Describe tu película favorita usando solo 5 emojis. 🎬',
+      'Inventa un nombre para una banda formada por tu grupo. 🎸',
+      'Di tres cosas buenas de tu día, aunque sean pequeñas. 🌞',
+      'Escribe una mini historia de dos líneas que termine con “y era un tamal”. 😂',
+      'Resume tu serie favorita como si fuera un anuncio de mercado. 📺',
+      'Manda un cumplido sincero a alguien del grupo. 💛',
+      'Inventa un apodo divertido para el bot (sin pasarse de cruel). 🌵',
+      'Di tres palabras que rimen con “Oaxaca”. 🎤',
+      'Cuenta un chiste tan malo que dé la vuelta y sea bueno. 🤣',
+      'Explica qué harías si fueras presidente del grupo por un día. 👑',
+      'Describe tu comida favorita sin decir su nombre. 🌮',
+      'Inventa un nuevo comando para OAXACO BOT y explica qué haría. 🤖'
+    ]
+    return reply('🎯 *RETO OAXACO*\\n\\n' + challenges[Math.floor(Math.random() * challenges.length)] + '\\n\\n_Sin presión: es solo por diversión._')
   }
 
   if (cmd === 'ppt' || cmd === 'piedrapapeltijera') {
