@@ -23,7 +23,7 @@ No compartas el código de vinculación ni la carpeta `OaxacoSessions`.
 
 - General: `.menu`, `.ping`, `.uptime`, `.id`, `.userinfo`, `.getpp`.
 - Imágenes y stickers: `.pin` / `.img` / `.imagen` buscan imágenes en Pinterest y envían hasta 5 resultados agrupados en un solo álbum de WhatsApp cuando hay al menos dos imágenes. `.sticker`, `.toimg`, `.sa`.
-- Audio y video: `.play` / `.audio` buscan canciones y envían como máximo una grabación completa con licencia abierta cuando está disponible; si no existe, comparten enlaces oficiales (no descargan canciones comerciales);
+- Audio y video: `.play` / `.audio` buscan canciones y comparten enlaces oficiales o grabaciones abiertas; `.play2` / `.video` busca videos libres. `.ytmp3` y `.ytmp4` descargan enlaces de YouTube solo cuando el video declara licencia Creative Commons, con límites de 15 minutos y tamaño.
 - Redes sociales: `.tiktok` / `.tt`, `.instagram` / `.ig` / `.reel` y `.facebook` / `.fb` / `.fbdl` procesan enlaces públicos compatibles y envían el medio al chat. `.play2` / `.video` buscan y envían videos MP4/WebM de licencia abierta desde Wikimedia Commons; también aceptan enlaces directos autorizados.
 - IA conversacional: pendiente de integrar un proveedor verificado y compatible con la audiencia del bot.
 - Diversión: `.top [1-10] categoría`, `.topg`, `.topguapos`, `.topguapas`, `.topcrush`, `.topmemes`, `.8ball`, `.moneda`, `.dado`, `.elegir`, `.chiste`, `.meme`, `.ppt`, `.trivia`, `.responder`, `.adivina`, `.acertijo`, `.solucion`, `.cineemoji`, `.cine`, `.verdadfalso`, `.vf`, `.reto`, `.ship`, `.parejas`, `.kiss`, `.love`, `.hug`, `.happy`, `.dance`, `.wave`, `.pat`, `.highfive`, `.choca` y más reacciones anime.
