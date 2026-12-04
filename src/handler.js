@@ -114,7 +114,7 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ 👥 GRUPOS
 ┃ ✦ .infogrupo
 ┃ ✦ .admins
-┃ ✦ .linkgrupo
+┃ ✦ .setname nombre (cambiar nombre)\n┃ ✦ .setdesc texto (cambiar descripción)\n┃ ✦ .linkgrupo
 ┃ ✦ .id
 ┃ ✦ .userinfo @persona
 ┃ ✦ .encuesta pregunta | opción1 | opción2
@@ -422,7 +422,7 @@ export async function handleMessage(sock, msg) {
     return reply('👤 *USUARIO*\\n🆔 ' + target + '\\n🛡️ Administrador: ' + adminText, { mentions: [target] })
   }
 
-  if (['promote', 'demote', 'cerrar', 'abrir', 'kick', 'mute', 'unmute', 'warn', 'warnings', 'delwarn', 'resetwarn'].includes(cmd)) {
+  if (['promote', 'demote', 'cerrar', 'abrir', 'kick', 'mute', 'unmute', 'warn', 'warnings', 'delwarn', 'resetwarn', 'setname', 'setdesc'].includes(cmd)) {
     if (!isGroup) return reply('Este comando solo funciona en grupos.')
     try {
       const metadata = await sock.groupMetadata(jid)
@@ -436,6 +436,20 @@ export async function handleMessage(sock, msg) {
       if (cmd === 'cerrar' || cmd === 'abrir') {
         await sock.groupSettingUpdate(jid, cmd === 'cerrar' ? 'announcement' : 'not_announcement')
         return reply(cmd === 'cerrar' ? '🔒 Grupo cerrado: solo administradores pueden enviar mensajes.' : '🔓 Grupo abierto: todos pueden enviar mensajes.')
+      }
+      if (cmd === 'setname') {
+        const name = argumentText.trim()
+        if (!name) return reply('Uso: .setname Nuevo nombre del grupo')
+        if (name.length > 100) return reply('El nombre no puede superar 100 caracteres.')
+        await sock.groupUpdateSubject(jid, name)
+        return reply('✅ Nombre del grupo actualizado.')
+      }
+      if (cmd === 'setdesc') {
+        const description = argumentText.trim()
+        if (!description) return reply('Uso: .setdesc Nueva descripción del grupo')
+        if (description.length > 2048) return reply('La descripción es demasiado larga.')
+        await sock.groupUpdateDescription(jid, description)
+        return reply('✅ Descripción del grupo actualizada.')
       }
       const context = msg.message.extendedTextMessage?.contextInfo
       const target = context?.mentionedJid?.[0] || context?.participant
