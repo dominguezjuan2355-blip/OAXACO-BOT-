@@ -315,12 +315,45 @@ export async function handleMessage(sock, msg) {
         url: item?.images?.orig?.url || item?.images?.['736x']?.url || item?.images?.['474x']?.url,
         title: item?.title || item?.grid_title || 'Imagen de Pinterest',
         link: item?.id ? 'https://www.pinterest.com/pin/' + item.id + '/' : 'https://www.pinterest.com/'
-      })).filter(item => item.url).slice(0, 4) : []
+      })).filter(item => item.url).slice(0, 5) : []
       if (!results.length) throw new Error('Pinterest no devolvió resultados de imágenes.')
-      await reply('📌 *PINTEREST*\n🔎 Búsqueda: ' + query + '\n🖼️ Resultados: ' + results.length)
+
+      // Descarga las imágenes primero para evitar que WhatsApp reciba URLs remotas bloqueadas.
+      const albumItems = []
       for (const item of results) {
-        await sock.sendMessage(jid, { image: { url: item.url }, caption: item.title + '\n' + item.link }, { quoted: msg })
+        try {
+          const imageResponse = await fetch(item.url, {
+            headers: { 'user-agent': 'Mozilla/5.0 (compatible; OAXACO-BOT/1.0)', referer: 'https://www.pinterest.com/' },
+            signal: AbortSignal.timeout(20000)
+          })
+          if (!imageResponse.ok) throw new Error('HTTP ' + imageResponse.status)
+          const contentType = (imageResponse.headers.get('content-type') || '').split(';')[0].toLowerCase()
+          if (!contentType.startsWith('image/')) throw new Error('Pinterest no devolvió una imagen')
+          const declaredSize = Number(imageResponse.headers.get('content-length') || 0)
+          if (declaredSize > 8 * 1024 * 1024) throw new Error('Imagen superior a 8 MB')
+          const imageBuffer = Buffer.from(await imageResponse.arrayBuffer())
+          if (!imageBuffer.length || imageBuffer.length > 8 * 1024 * 1024) throw new Error('Imagen vacía o superior a 8 MB')
+          albumItems.push({ image: imageBuffer, caption: String(item.title).slice(0, 180) + '\n' + item.link })
+        } catch (imageError) {
+          console.error('No se pudo preparar una imagen de Pinterest:', imageError?.message || imageError)
+        }
       }
+
+      if (!albumItems.length) throw new Error('No se pudieron descargar las imágenes encontradas.')
+      if (albumItems.length === 1) {
+        await sock.sendMessage(jid, { image: albumItems[0].image, caption: albumItems[0].caption }, { quoted: msg })
+      } else {
+        // Baileys v7: crear el contenedor del álbum y asociar cada imagen con su clave.
+        const album = await sock.sendMessage(jid, { album: { expectedImageCount: albumItems.length } }, { quoted: msg })
+        for (const item of albumItems) {
+          await sock.sendMessage(jid, {
+            image: item.image,
+            caption: item.caption,
+            albumParentKey: album.key
+          })
+        }
+      }
+      await reply('📌 Envié ' + albumItems.length + ' imagen(es) de Pinterest en ' + (albumItems.length > 1 ? 'un solo álbum.' : 'un mensaje.'))
     } catch (error) {
       console.error('Error en .pin:', error?.message || error)
       return reply('No pude buscar imágenes ahora. Pinterest rechazó la búsqueda o no devolvió imágenes; inténtalo más tarde.')
