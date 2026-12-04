@@ -96,7 +96,7 @@ export async function handleMediaSearch(sock, msg) {
       const result = await fetchJson(endpoint, 30000)
       if (!result?.success || !result?.data) throw new Error('El proveedor no encontró contenido público descargable.')
       const data = result.data
-      const caption = (socialPlatform === 'tiktok' ? '🎵 *TIKTOK*\n' : '📸 *INSTAGRAM*\n') +
+      const caption = (socialPlatform === 'tiktok' ? '🎵 *TIKTOK*\n' : socialPlatform === 'facebook' ? '📘 *FACEBOOK*\n' : '📸 *INSTAGRAM*\n') +
         (data.title || data.author || 'Contenido público')
       const candidates = socialPlatform === 'tiktok' && Array.isArray(data.images) && data.images.length
         ? data.images.slice(0, 8).map(url => ({ url }))
