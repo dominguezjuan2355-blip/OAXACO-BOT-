@@ -211,8 +211,8 @@ export async function handleMessage(sock, msg) {
 
   if (cmd === 'menu' || cmd === 'help') {
     try {
-      const menuGif = await readFile('./assets/menu.gif')
-      return sock.sendMessage(jid, { image: menuGif, caption: menu }, { quoted: msg })
+      const menuGif = await readFile('./assets/menu.mp4')
+      return sock.sendMessage(jid, { video: menuGif, gifPlayback: true, caption: menu }, { quoted: msg })
     } catch (error) {
       if (error?.code !== 'ENOENT') console.error('No se pudo cargar assets/menu.gif:', error?.message || error)
       return reply(menu)
