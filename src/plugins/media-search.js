@@ -62,13 +62,24 @@ export async function handleMediaSearch(sock, msg) {
       url.searchParams.set('entity', 'song')
       url.searchParams.set('limit', '8')
       const data = await fetchJson(url.toString())
-      const tracks = (data.results || []).filter(item => item.previewUrl && item.trackName)
+      const tracks = (data.results || []).filter(item => item.trackName)
+      const search = encodeURIComponent(query)
+      const officialLinks = [
+        '🎧 YouTube Music: https://music.youtube.com/search?q=' + search,
+        '🍎 Apple Music: https://music.apple.com/search?term=' + search,
+        '🟢 Spotify: https://open.spotify.com/search/' + search
+      ].join('\n')
       if (!tracks.length) {
-        await reply('😿 No encontré una vista previa de audio para: ' + query + '\nPrueba con canción y artista.')
+        await reply('🎵 No encontré la ficha de esa canción. Búscala en servicios oficiales:\n' + officialLinks)
         return true
       }
-      const selected = tracks.slice(0, 3)
-      await reply('🎵 *RESULTADOS DE AUDIO*\n' + selected.length + ' vista(s) previa(s) encontradas para: *' + query + '*')
+      const first = tracks[0]
+      const selected = tracks.filter(item => item.previewUrl).slice(0, 3)
+      await reply('🎵 *RESULTADO DE MÚSICA*\n*' + String(first.trackName || query) + '* — ' +
+        String(first.artistName || 'Artista desconocido') +
+        '\n▶️ Canción completa (si está disponible): ' + (first.trackViewUrl || 'https://music.apple.com/') +
+        '\n\n' + officialLinks +
+        (selected.length ? '\n\nEnvío hasta ' + selected.length + ' vista(s) previa(s).' : '\n\nNo hay vista previa disponible para este resultado.'))
       for (const track of selected) {
         try {
           const { buffer } = await fetchBuffer(track.previewUrl, MAX_AUDIO_BYTES, 'audio/')
@@ -90,40 +101,73 @@ export async function handleMediaSearch(sock, msg) {
       return true
     }
 
-    const params = {
-      action: 'query',
-      generator: 'search',
-      gsrsearch: query + ' filetype:bitmap',
-      gsrnamespace: '6',
-      gsrlimit: '8',
-      prop: 'imageinfo',
-      iiprop: 'url|mime|extmetadata',
-      iiurlwidth: '1200'
-    }
-    const data = await fetchJson(commonsApi(params))
-    const pages = Object.values(data.query?.pages || {})
-    const results = pages
-      .filter(page => page.imageinfo?.[0]?.thumburl && /^image\//i.test(page.imageinfo[0].mime || ''))
-      .slice(0, 4)
-    if (!results.length) {
-      await reply('😿 No encontré imágenes en Wikimedia Commons para: ' + query + '. Prueba con otras palabras.')
-      return true
-    }
-    await reply('📌 *IMÁGENES ENCONTRADAS*\n🔎 ' + query + '\n🖼️ Enviando ' + results.length + ' resultado(s)...')
-    for (const page of results) {
+    // Pixabay is optional (free API key); Wikimedia Commons is the no-key fallback.
+    let sent = 0
+    const pixabayKey = process.env.PIXABAY_API_KEY
+    if (pixabayKey) {
       try {
-        const info = page.imageinfo[0]
-        const { buffer } = await fetchBuffer(info.thumburl, MAX_IMAGE_BYTES, 'image/')
-        const license = info.extmetadata?.LicenseShortName?.value?.replace(/<[^>]*>/g, '') || 'Wikimedia Commons'
-        await sock.sendMessage(jid, {
-          image: buffer,
-          caption: '🖼️ ' + String(page.title || 'Imagen').replace(/^File:/, '').slice(0, 180) +
-            '\nLicencia: ' + license + '\n' + (info.descriptionurl || 'https://commons.wikimedia.org/')
-        }, { quoted: msg })
+        const pixabayUrl = new URL('https://pixabay.com/api/')
+        pixabayUrl.searchParams.set('key', pixabayKey)
+        pixabayUrl.searchParams.set('q', query)
+        pixabayUrl.searchParams.set('lang', 'es')
+        pixabayUrl.searchParams.set('safesearch', 'true')
+        pixabayUrl.searchParams.set('per_page', '8')
+        const pixabay = await fetchJson(pixabayUrl.toString())
+        for (const item of (pixabay.hits || []).slice(0, 4)) {
+          try {
+            const { buffer } = await fetchBuffer(item.webformatURL, MAX_IMAGE_BYTES, 'image/')
+            await sock.sendMessage(jid, {
+              image: buffer,
+              caption: '📷 ' + String(item.tags || query).slice(0, 180) +
+                '\nFuente: Pixabay — ' + (item.pageURL || 'https://pixabay.com/')
+            }, { quoted: msg })
+            sent++
+          } catch (error) {
+            console.error('No se pudo enviar imagen de Pixabay:', error?.message || error)
+          }
+        }
       } catch (error) {
-        console.error('No se pudo enviar imagen de Commons:', error?.message || error)
+        console.error('Pixabay no respondió; se usará Commons:', error?.message || error)
       }
     }
+
+    if (!sent) {
+      const params = {
+        action: 'query',
+        generator: 'search',
+        gsrsearch: query + ' filetype:bitmap',
+        gsrnamespace: '6',
+        gsrlimit: '8',
+        prop: 'imageinfo',
+        iiprop: 'url|mime|extmetadata',
+        iiurlwidth: '1200'
+      }
+      const data = await fetchJson(commonsApi(params))
+      const pages = Object.values(data.query?.pages || {})
+      for (const page of pages.slice(0, 8)) {
+        try {
+          const info = page.imageinfo?.[0]
+          if (!info?.thumburl || !/^image\//i.test(info.mime || '')) continue
+          const { buffer } = await fetchBuffer(info.thumburl, MAX_IMAGE_BYTES, 'image/')
+          const license = info.extmetadata?.LicenseShortName?.value?.replace(/<[^>]*>/g, '') || 'Wikimedia Commons'
+          await sock.sendMessage(jid, {
+            image: buffer,
+            caption: '🖼️ ' + String(page.title || 'Imagen').replace(/^File:/, '').slice(0, 180) +
+              '\nLicencia: ' + license + '\n' + (info.descriptionurl || 'https://commons.wikimedia.org/')
+          }, { quoted: msg })
+          sent++
+          if (sent >= 4) break
+        } catch (error) {
+          console.error('No se pudo enviar imagen de Commons:', error?.message || error)
+        }
+      }
+    }
+
+    if (!sent) {
+      await reply('😿 No encontré imágenes para: ' + query + '. Prueba con otras palabras.')
+      return true
+    }
+    await reply('📌 Envié ' + sent + ' imagen(es) para: *' + query + '*')
     return true
   } catch (error) {
     console.error('Error en búsqueda multimedia:', error?.message || error)
