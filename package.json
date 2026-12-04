@@ -12,7 +12,7 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "6.7.23",
+    "@whiskeysockets/baileys": "npm:baileys@7.0.1",
     "@hapi/boom": "^10.0.1",
     "dotenv": "^16.4.7",
     "pino": "^9.6.0",
