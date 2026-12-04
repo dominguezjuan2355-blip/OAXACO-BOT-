@@ -4,6 +4,7 @@ import { Boom } from '@hapi/boom'
 import pino from 'pino'
 import { handleMessage } from './src/handler.js'
 import { handleMediaSearch } from './src/plugins/media-search.js'
+import { handleYoutubeDownload } from './src/plugins/youtube-download.js'
 
 const logger = pino({ level: 'silent' })
 const sessions = './OaxacoSessions'
@@ -33,7 +34,8 @@ async function startBot() {
       if (type !== 'notify') return
       for (const message of messages) {
         try {
-          const handled = await handleMediaSearch(sock, message)
+          const youtubeHandled = await handleYoutubeDownload(sock, message)
+          const handled = youtubeHandled || await handleMediaSearch(sock, message)
           if (!handled) await handleMessage(sock, message)
         }
         catch (error) { console.error('Error procesando mensaje:', error?.message || error) }
