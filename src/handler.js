@@ -122,6 +122,8 @@ const menu = [
   '┃ ✦ IA conversacional: integración pendiente',
   '┃ ✦ .pin / .img / .imagen búsqueda (Pinterest)',
   '┃ ✦ .play / .audio canción o enlace MP3 autorizado',
+  '┃ ✦ .tiktok / .tt enlace de TikTok',
+  '┃ ✦ .instagram / .ig / .reel enlace de Instagram',
   '┃ ✦ .play2 / .video búsqueda o enlace MP4 autorizado',
   '┃ ✦ .ping',
   '┃ ✦ .uptime',
