@@ -128,7 +128,7 @@ const menu = `╭━━〔 🌵 ${botName} 〕━━╮
 ┃ ✦ .llorar @persona
 ┃ ✦ .reir @persona
 ┃ ✦ .enojado @persona
-┃ ✦ .cafe
+┃ ✦ .kiss @persona / .love @persona\n┃ ✦ .hug @persona / .abrazo @persona\n┃ ✦ .cafe
 ┃ ✦ .ppt piedra | papel | tijera
 ┃ ✦ .trivia
 ┃ ✦ .responder respuesta
@@ -440,22 +440,24 @@ export async function handleMessage(sock, msg) {
   }
 
   const animeReactions = {
-    hola: { emoji: '👋', urls: ['https://media.tenor.com/R_NC_-tZTYgAAAPo/bleach-anime-ichigo-%26-rukia.mp4', 'https://media.tenor.com/-Araah2gSs4AAAPo/itadori-yuji-jjk.mp4'] },
-    feliz: { emoji: '😁', urls: ['https://media.tenor.com/ZQndYO4NwBcAAAPo/gojo-satoru.mp4', 'https://media.tenor.com/UuGHB-dCG_gAAAPo/konata-happy.mp4'] },
-    triste: { emoji: '🥺', urls: ['https://media.tenor.com/YS2hbVD4hGIAAAPo/anime-noragami.mp4', 'https://media.tenor.com/VO2in_SxlvAAAAPo/sad-taiga-aisaka.mp4'] },
-    llorar: { emoji: '😭', urls: ['https://media.tenor.com/j_jAo-neywoAAAPo/marin-crying-marin-kitagawa.mp4', 'https://media.tenor.com/PYOMyiz9VckAAAPo/sad-anime-boy-crying.mp4'] },
-    reir: { emoji: '🤣', urls: ['https://media.tenor.com/nqTDeAS9sL8AAAPo/fairy-tail-natsu.mp4', 'https://media.tenor.com/BP9vMzwRSZwAAAPo/laughing-lol.mp4'] },
-    enojado: { emoji: '😡', urls: ['https://media.tenor.com/tx3x8ANgbBwAAAPo/the-dreaming-boy-is-a-realist-yumemiru-danshi.mp4', 'https://media.tenor.com/pbqNBWOx6xUAAAPo/annoyed-anime-girl-annoyed.mp4'] },
-    cafe: { emoji: '☕', urls: ['https://media.tenor.com/MpCcg8u5LlAAAAPo/yui-hirasawa-k-on.mp4', 'https://media.tenor.com/Ny0Es5mpN5MAAAPo/coffee-ashita-no-joe.mp4', 'https://media.tenor.com/-FuVAsEDlZcAAAPo/aesthetic-coffee.mp4'] }
+    hola: { emoji: '👋', label: 'saluda a', urls: ['https://media.tenor.com/R_NC_-tZTYgAAAPo/bleach-anime-ichigo-%26-rukia.mp4', 'https://media.tenor.com/-Araah2gSs4AAAPo/itadori-yuji-jjk.mp4'] },
+    feliz: { emoji: '😁', label: 'está feliz', urls: ['https://media.tenor.com/ZQndYO4NwBcAAAPo/gojo-satoru.mp4', 'https://media.tenor.com/UuGHB-dCG_gAAAPo/konata-happy.mp4'] },
+    triste: { emoji: '🥺', label: 'está triste', urls: ['https://media.tenor.com/YS2hbVD4hGIAAAPo/anime-noragami.mp4', 'https://media.tenor.com/VO2in_SxlvAAAAPo/sad-taiga-aisaka.mp4'] },
+    llorar: { emoji: '😭', label: 'está llorando', urls: ['https://media.tenor.com/j_jAo-neywoAAAPo/marin-crying-marin-kitagawa.mp4', 'https://media.tenor.com/PYOMyiz9VckAAAPo/sad-anime-boy-crying.mp4'] },
+    reir: { emoji: '🤣', label: 'se está riendo', urls: ['https://media.tenor.com/nqTDeAS9sL8AAAPo/fairy-tail-natsu.mp4', 'https://media.tenor.com/BP9vMzwRSZwAAAPo/laughing-lol.mp4'] },
+    enojado: { emoji: '😡', label: 'está enojado', urls: ['https://media.tenor.com/tx3x8ANgbBwAAAPo/the-dreaming-boy-is-a-realist-yumemiru-danshi.mp4', 'https://media.tenor.com/pbqNBWOx6xUAAAPo/annoyed-anime-girl-annoyed.mp4'] },
+    cafe: { emoji: '☕', label: 'se está tomando un cafecito', urls: ['https://media.tenor.com/MpCcg8u5LlAAAAPo/yui-hirasawa-k-on.mp4', 'https://media.tenor.com/Ny0Es5mpN5MAAAPo/coffee-ashita-no-joe.mp4', 'https://media.tenor.com/-FuVAsEDlZcAAAPo/aesthetic-coffee.mp4'] }
   }
   if (Object.hasOwn(animeReactions, cmd)) {
     const reaction = animeReactions[cmd]
     const context = msg.message.extendedTextMessage?.contextInfo
     const target = context?.mentionedJid?.[0] || context?.participant
-    const sender = msg.key.participant || msg.key.remoteJid
-    const mentions = target ? [sender, target] : [sender]
-    const caption = target ? reaction.emoji + ' @' + sender.split('@')[0] + ' manda una reacción a @' + target.split('@')[0] : reaction.emoji + ' ¡Reacción anime!'
-    return sock.sendMessage(jid, { video: { url: reaction.urls[Math.floor(Math.random() * reaction.urls.length)] }, gifPlayback: true, caption, mentions }, { quoted: msg })
+    const subject = target || msg.key.participant || msg.key.remoteJid
+    const caption = reaction.emoji + ' @' + subject.split('@')[0] + ' ' + reaction.label + (cmd === 'feliz' ? ' 😎' : '')
+    return sock.sendMessage(jid, {
+      video: { url: reaction.urls[Math.floor(Math.random() * reaction.urls.length)] },
+      gifPlayback: true, caption, mentions: [subject]
+    }, { quoted: msg })
   }
   if (cmd === 'ppt' || cmd === 'piedrapapeltijera') {
     const user = argumentText.toLowerCase().trim()
@@ -502,27 +504,26 @@ export async function handleMessage(sock, msg) {
     return reply(guess < game.number ? '⬆️ Es más alto.' : '⬇️ Es más bajo.')
   }
 
-  if (cmd === 'abrazo' || cmd === 'hug') {
+  if (['abrazo', 'hug', 'kiss', 'beso', 'love', 'amor'].includes(cmd)) {
     const context = msg.message.extendedTextMessage?.contextInfo
     const target = context?.mentionedJid?.[0] || context?.participant
-    const clips = [
-      'https://media.tenor.com/J7eGDvGeP9IAAAPo/enage-kiss-anime-hug.mp4',
-      'https://media.tenor.com/7f9CqFtd4SsAAAPo/hug.mp4',
-      'https://media.tenor.com/RXbJCXFnwIwAAAPo/hugs-anime.mp4',
-      'https://media.tenor.com/SYsRdiK-T7gAAAPo/hug-anime.mp4'
-    ]
-    const mentions = target ? [msg.key.participant || msg.key.remoteJid, target] : [msg.key.participant || msg.key.remoteJid]
+    const sender = msg.key.participant || msg.key.remoteJid
+    const actions = {
+      abrazo: { emoji: '🫂', verb: 'le da un abrazo a', clips: ['https://media.tenor.com/7f9CqFtd4SsAAAPo/hug.mp4', 'https://media.tenor.com/RXbJCXFnwIwAAAPo/hugs-anime.mp4', 'https://media.tenor.com/SYsRdiK-T7gAAAPo/hug-anime.mp4'] },
+      hug: { emoji: '🫂', verb: 'le da un abrazo a', clips: ['https://media.tenor.com/7f9CqFtd4SsAAAPo/hug.mp4', 'https://media.tenor.com/RXbJCXFnwIwAAAPo/hugs-anime.mp4'] },
+      kiss: { emoji: '😘', verb: 'le manda un beso a', clips: ['https://media.tenor.com/J7eGDvGeP9IAAAPo/enage-kiss-anime-hug.mp4'] },
+      beso: { emoji: '😘', verb: 'le manda un beso a', clips: ['https://media.tenor.com/J7eGDvGeP9IAAAPo/enage-kiss-anime-hug.mp4'] },
+      love: { emoji: '💗', verb: 'le demuestra cariño a', clips: ['https://media.tenor.com/RXbJCXFnwIwAAAPo/hugs-anime.mp4', 'https://media.tenor.com/SYsRdiK-T7gAAAPo/hug-anime.mp4'] },
+      amor: { emoji: '💗', verb: 'le demuestra cariño a', clips: ['https://media.tenor.com/RXbJCXFnwIwAAAPo/hugs-anime.mp4'] }
+    }
+    const action = actions[cmd]
+    const recipient = target || sender
+    const mentions = target ? [sender, target] : [sender]
     const caption = target
-      ? '🫂 @' + mentions[0].split('@')[0] + ' le manda un abrazo a @' + target.split('@')[0]
-      : '🫂 ¡Un abrazo para ti!'
-    return sock.sendMessage(jid, {
-      video: { url: clips[Math.floor(Math.random() * clips.length)] },
-      gifPlayback: true,
-      caption,
-      mentions
-    }, { quoted: msg })
+      ? action.emoji + ' @' + sender.split('@')[0] + ' ' + action.verb + ' @' + target.split('@')[0]
+      : action.emoji + ' @' + recipient.split('@')[0] + ' recibe cariño del bot. No te emociones, es gratis 😂'
+    return sock.sendMessage(jid, { video: { url: action.clips[Math.floor(Math.random() * action.clips.length)] }, gifPlayback: true, caption, mentions }, { quoted: msg })
   }
-
   if (cmd === 'infogrupo') {
     if (!isGroup) return reply('Este comando solo funciona en grupos.')
     const metadata = await sock.groupMetadata(jid)
