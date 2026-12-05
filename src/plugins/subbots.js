@@ -203,7 +203,7 @@ export async function handleSubBotCommand(sock, msg) {
   if (!body.startsWith(prefix)) return false
   const [raw, ...args] = body.slice(prefix.length).trim().split(/\s+/)
   const cmd = String(raw || '').toLowerCase()
-  if (!['addbot', 'subbots', 'bots', 'botprimario', 'primarybot'].includes(cmd)) return false
+  if (!['code', 'addbot', 'subbots', 'bots', 'botprimario', 'primarybot'].includes(cmd)) return false
 
   const jid = msg.key.remoteJid
   const send = text => reply(sock, msg, text)
@@ -215,16 +215,16 @@ export async function handleSubBotCommand(sock, msg) {
     await send('⚙️ Falta configurar BOT_OWNER con tu número de WhatsApp en formato internacional, solo dígitos. Ejemplo: BOT_OWNER=521XXXXXXXXXX')
     return true
   }
-  if (jid.endsWith('@g.us') && cmd === 'addbot') {
-    await send('🔐 Por seguridad, usa .addbot desde el chat privado del bot para no mostrar el código de vinculación en un grupo.')
+  if (jid.endsWith('@g.us') && (cmd === 'code' || cmd === 'addbot')) {
+    await send('🔐 Por seguridad, usa .code desde el chat privado del bot para recibir el código de vinculación.')
     return true
   }
 
   const config = await readConfig()
-  if (cmd === 'addbot') {
+  if (cmd === 'code' || cmd === 'addbot') {
     const number = cleanNumber(args.join(' '))
     if (!/^\d{10,15}$/.test(number)) {
-      await send('Uso: .addbot 521XXXXXXXXXX\nEscribe el número del nuevo WhatsApp con código de país, sin + ni espacios.')
+      await send('Uso: .code 521XXXXXXXXXX\nEscribe el número del nuevo WhatsApp con código de país, sin + ni espacios.')
       return true
     }
     if (number === cleanNumber(sock.user?.id?.split('@')[0])) {
@@ -261,7 +261,7 @@ export async function handleSubBotCommand(sock, msg) {
       const status = sockets.get(number)?._isOpen ? '🟢 conectado' : '⚪ guardado / desconectado'
       rows.push((i + 1) + '. ' + number + ' — ' + status + (primary === number ? ' ⭐ PRINCIPAL' : ''))
     }
-    rows.push('', 'Usa .botprimario 1 o .botprimario ' + (config.numbers[0] || 'número') + ' para elegir.')
+    rows.push('', 'Usa .botprimario 1 o .botprimario ' + (config.numbers[0] || 'número') + ' para elegir.', 'Para vincular otro número: .code 521XXXXXXXXXX (en privado).')
     return send(rows.join('\n'))
   }
 
