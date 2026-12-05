@@ -86,7 +86,8 @@ export async function searchAndDownloadCommonsVideo(query) {
         redirect: 'follow'
       })
       if (!download.ok) continue
-      const mime = (download.headers.get('content-type') || item.info.mime).split(';')[0].toLowerCase()
+      const responseMime = (download.headers.get('content-type') || '').split(';')[0].toLowerCase()
+      const mime = !responseMime || responseMime === 'application/octet-stream' ? item.info.mime : responseMime
       if (!/^video\/(mp4|webm|ogg)$/i.test(mime)) continue
       const buffer = await readBounded(download)
       const license = String(item.metadata.LicenseShortName?.value || 'Licencia abierta')
