@@ -245,7 +245,7 @@ export async function handleSubBotCommand(sock, msg) {
       const senderPhone = senderJids
         .filter(value => typeof value === 'string' && value.endsWith('@s.whatsapp.net'))
         .map(value => cleanNumber(value.split('@')[0]))[0]
-      if (!senderPhone || !/^\\d{10,15}$/.test(senderPhone)) {
+      if (!senderPhone || !/^\d{10,15}$/.test(senderPhone)) {
         await send('⚠️ No pude verificar tu número de WhatsApp. Abre un chat privado con el bot desde tu cuenta principal e inténtalo otra vez.')
         return true
       }
@@ -261,7 +261,7 @@ export async function handleSubBotCommand(sock, msg) {
         pendingCodeApprovals.delete(senderPhone)
       } else {
         number = cleanNumber(args.join(' '))
-        if (!/^\\d{10,15}$/.test(number)) {
+        if (!/^\d{10,15}$/.test(number)) {
           await send('Uso: .code 521XXXXXXXXXX\nEscribe tu propio número con código de país, sin + ni espacios.')
           return true
         }
