@@ -14,7 +14,7 @@ Bot de WhatsApp con temática de Oaxaca y anime.
 2. Copia `.env.example` a `.env`.
 3. En `.env`, configura `BOT_NUMBER` con tu número en formato internacional, solo dígitos y sin el signo +.
 4. Configura `BOT_OWNER` en `.env` con tu número personal de WhatsApp en formato internacional, solo dígitos (no es el número del bot).
-5. Ejecuta `npm run check` para revisar sintaxis.
+5. Ejecuta `npm run check` para revisar sintaxis y `npm test` para correr las pruebas automáticas de medios.
 6. Ejecuta `npm start`.
 7. Si aparece el código de vinculación, introdúcelo en WhatsApp desde **Dispositivos vinculados → Vincular dispositivo → Vincular con número de teléfono**.
 
