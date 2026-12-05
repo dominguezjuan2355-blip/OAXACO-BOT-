@@ -52,9 +52,9 @@ async function findArchiveAudio(query) {
         const format = String(file.format || '').toLowerCase()
         const size = Number(file.size || 0)
         return /\.(mp3|ogg|oga|opus|flac|wav)$/i.test(name) &&
-          /^(mp3|vbr mp3|ogg vorbis|flac|wav|wave)$/i.test(format) &&
+          /^(mp3|vbr mp3|mpeg audio|ogg vorbis|flac|wav|wave)$/i.test(format) &&
           size > 0 && size <= MAX_AUDIO_BYTES &&
-          !file.private && !file.source
+          String(file.private || '').toLowerCase() !== 'true'
       }).sort((a, b) => Number(a.size) - Number(b.size))
       for (const file of files) {
         const fileUrl = 'https://archive.org/download/' +
@@ -278,18 +278,18 @@ export async function handleMediaSearch(sock, msg) {
             fileName: String(archived.title || 'audio').slice(0, 90),
             ptt: false
           }, { quoted: msg })
-          await reply('🎵 *AUDIO ENVIADO DESDE INTERNET ARCHIVE*\\n' +
+          await reply('🎵 *AUDIO ENVIADO DESDE INTERNET ARCHIVE*\n' +
             String(archived.title || query).slice(0, 140) +
-            (archived.creator ? '\\nArtista: ' + String(archived.creator).slice(0, 100) : '') +
-            '\\nLicencia declarada: ' + archived.license +
-            '\\nFuente: ' + archived.source)
+            (archived.creator ? '\nArtista: ' + String(archived.creator).slice(0, 100) : '') +
+            '\nLicencia declarada: ' + archived.license +
+            '\nFuente: ' + archived.source)
           return true
         }
       } catch (error) {
         console.error('Búsqueda de música abierta en Internet Archive no disponible:', error?.message || error)
       }
 
-      await reply('🎵 No encontré una grabación completa con licencia abierta que permita reutilización comercial. No puedo descargar canciones comerciales sin autorización. Escúchala en un servicio oficial:\\n' + officialLinks)
+      await reply('🎵 No encontré una grabación completa con licencia abierta que permita reutilización comercial. No puedo descargar canciones comerciales sin autorización. Escúchala en un servicio oficial:\n' + officialLinks)
       return true
     }
 
