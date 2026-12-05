@@ -282,7 +282,7 @@ export async function handleMessage(sock, msg) {
           mimetype: result.mime,
           fileName: result.fileName,
           caption: '🎬 *' + result.title + '*\n' +
-            result.license + '\\n' + result.source
+            result.license + '\n' + result.source
         }, { quoted: msg })
       } catch (error) {
         console.error('Error buscando video con licencia abierta:', error?.message || error)
