@@ -18,6 +18,7 @@ const STICKER_AUDIO_FIELD_TAG = (26 << 3) | 2
 const pendingAudio = new Map()
 const PATCHED = Symbol.for('oaxaco.sound-sticker-patch')
 const MAX_SECONDS = 25
+const MAX_INPUT_BYTES = 64 * 1024 * 1024
 const MAX_STICKER_BYTES = 500 * 1024
 
 function keyOf(hash) {
@@ -26,20 +27,25 @@ function keyOf(hash) {
 
 function attachAudio(hash, encodedAudio) {
   const key = keyOf(hash)
-  pendingAudio.set(key, { encodedAudio, expires: Date.now() + 60 * 60 * 1000 })
+  pendingAudio.set(key, { encodedAudio, expires: Date.now() + 2 * 60 * 1000 })
 }
 
 function installStickerAudioPatch() {
   const encoder = proto.Message.StickerMessage
-  if (encoder.encode[PATCHED]) return
+  if (!encoder?.encode || encoder.encode[PATCHED]) return
   const original = encoder.encode
   const patched = function (message, writer) {
     const result = original.call(this, message, writer)
     try {
       if (message?.fileSha256) {
-        const entry = pendingAudio.get(keyOf(message.fileSha256))
-        if (entry && entry.expires > Date.now()) result.uint32(STICKER_AUDIO_FIELD_TAG).bytes(entry.encodedAudio)
-        else if (entry) pendingAudio.delete(keyOf(message.fileSha256))
+        const key = keyOf(message.fileSha256)
+        const entry = pendingAudio.get(key)
+        if (entry && entry.expires > Date.now()) {
+          result.uint32(STICKER_AUDIO_FIELD_TAG).bytes(entry.encodedAudio)
+          pendingAudio.delete(key)
+        } else if (entry) {
+          pendingAudio.delete(key)
+        }
       }
     } catch (error) {
       console.error('No se pudo adjuntar el audio al sticker:', error?.message || error)
@@ -51,12 +57,29 @@ function installStickerAudioPatch() {
 }
 installStickerAudioPatch()
 
-async function runFfmpeg(args) {
+async function runFfmpeg(args, timeout = 120000) {
   if (!ffmpegPath) throw new Error('No se encontró el binario de FFmpeg')
-  await execFileAsync(ffmpegPath, ['-hide_banner', '-loglevel', 'error', '-y', ...args], {
-    timeout: 120000,
+  return execFileAsync(ffmpegPath, ['-hide_banner', '-loglevel', 'error', '-y', ...args], {
+    timeout,
     maxBuffer: 8 * 1024 * 1024
   })
+}
+
+async function inspectMedia(file) {
+  try {
+    await execFileAsync(ffmpegPath, ['-hide_banner', '-i', file], {
+      timeout: 20000,
+      maxBuffer: 2 * 1024 * 1024
+    })
+  } catch (error) {
+    const details = String(error?.stderr || error?.message || '')
+    const durationMatch = details.match(/Duration:\s*(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)/)
+    const duration = durationMatch
+      ? Number(durationMatch[1]) * 3600 + Number(durationMatch[2]) * 60 + Number(durationMatch[3])
+      : 0
+    return { duration, hasAudio: /Stream #\d+:\d+.*Audio:/i.test(details) }
+  }
+  return { duration: 0, hasAudio: false }
 }
 
 function ownJid(sock, jid) {
@@ -73,8 +96,6 @@ function waveform() {
 
 export async function createVideoSoundSticker(sock, message, videoMessage) {
   const jid = message.key.remoteJid
-  const declaredDuration = Number(videoMessage.seconds) || MAX_SECONDS
-  const duration = Math.min(MAX_SECONDS, Math.max(1, declaredDuration))
   const dir = await mkdtemp(path.join(tmpdir(), 'oaxaco-sound-sticker-'))
   const input = path.join(dir, 'input-video')
   const webp = path.join(dir, 'sticker.webp')
@@ -84,39 +105,69 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
       logger: pino({ level: 'silent' }),
       reuploadRequest: sock.updateMediaMessage
     })
-    if (!Buffer.isBuffer(data) || !data.length || data.length > 64 * 1024 * 1024) {
-      throw new Error('El video está vacío o supera 64 MB')
+    if (!Buffer.isBuffer(data) || !data.length || data.length > MAX_INPUT_BYTES) {
+      throw new Error('El video está vacío o supera 64 MB.')
     }
     await writeFile(input, data)
 
+    const mediaInfo = await inspectMedia(input)
+    if (!mediaInfo.hasAudio) {
+      throw new Error('Ese video no contiene una pista de audio compatible. Prueba con otro video que sí tenga sonido.')
+    }
+    const declaredDuration = Number(videoMessage?.seconds) || mediaInfo.duration || MAX_SECONDS
+    const duration = Math.min(MAX_SECONDS, Math.max(1, declaredDuration), mediaInfo.duration || MAX_SECONDS)
+
     let converted = false
-    for (const preset of [{ fps: 10, quality: 48 }, { fps: 8, quality: 35 }, { fps: 6, quality: 25 }, { fps: 5, quality: 18 }]) {
-      await runFfmpeg([
-        '-t', String(duration), '-i', input, '-an',
-        '-vf', `fps=${preset.fps},scale=512:512:force_original_aspect_ratio=decrease,format=rgba,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000`,
-        '-c:v', 'libwebp', '-lossless', '0', '-q:v', String(preset.quality),
-        '-compression_level', '4', '-loop', '0', webp
-      ])
-      if ((await stat(webp)).size <= MAX_STICKER_BYTES) {
-        converted = true
-        break
+    let lastError = null
+    for (const preset of [
+      { fps: 10, quality: 48 },
+      { fps: 8, quality: 35 },
+      { fps: 6, quality: 25 },
+      { fps: 5, quality: 18 }
+    ]) {
+      try {
+        await runFfmpeg([
+          '-i', input, '-t', String(duration), '-an',
+          '-vf', `fps=${preset.fps},scale=512:512:force_original_aspect_ratio=increase,crop=512:512`,
+          '-c:v', 'libwebp', '-lossless', '0', '-q:v', String(preset.quality),
+          '-compression_level', '4', '-loop', '0', webp
+        ])
+        const info = await stat(webp)
+        if (info.size > 0 && info.size <= MAX_STICKER_BYTES) {
+          converted = true
+          break
+        }
+      } catch (error) {
+        lastError = error
       }
     }
-    if (!converted) throw new Error('El video no pudo reducirse al límite de tamaño del sticker')
+    if (!converted) {
+      if (lastError) console.error('Falló la conversión del sticker:', lastError?.message || lastError)
+      throw new Error('No pude comprimir el video al tamaño permitido. Prueba con un clip más corto o de menor resolución.')
+    }
 
     await runFfmpeg([
       '-i', input, '-t', String(duration), '-vn', '-map', '0:a:0',
-      '-af', `aresample=48000:first_pts=0,apad=whole_dur=${duration}`,
+      '-af', 'aresample=48000:first_pts=0,asetpts=N/SR/TB',
       '-ac', '1', '-c:a', 'libopus', '-b:a', '32k', '-ar', '48000',
       '-map_metadata', '-1', ogg
     ])
     const audioBytes = await readFile(ogg)
     const stickerBytes = await readFile(webp)
+    if (!audioBytes.length) throw new Error('FFmpeg no pudo extraer el audio del video.')
+    if (!stickerBytes.length || stickerBytes.length > MAX_STICKER_BYTES) {
+      throw new Error('El sticker final no cumple el límite de tamaño de WhatsApp.')
+    }
     const seconds = Math.max(1, Math.ceil(duration))
 
     const uploadedAudio = await upload(sock, { audio: audioBytes, mimetype: AUDIO_MIMETYPE, seconds })
     const uploadedSticker = await upload(sock, { sticker: stickerBytes, isAnimated: true })
-    const audio = uploadedAudio.audioMessage
+    const audio = uploadedAudio?.audioMessage
+    const sticker = uploadedSticker?.stickerMessage
+    if (!audio?.url || !audio?.mediaKey || !sticker?.fileSha256) {
+      throw new Error('WhatsApp no devolvió los datos necesarios para adjuntar el sonido.')
+    }
+
     const audioMessageBytes = proto.Message.AudioMessage.encode(proto.Message.AudioMessage.create({
       url: audio.url,
       mimetype: AUDIO_MIMETYPE,
@@ -131,7 +182,6 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
       waveform: waveform()
     })).finish()
 
-    const sticker = uploadedSticker.stickerMessage
     sticker.isAnimated = true
     sticker.width = 512
     sticker.height = 512
@@ -144,7 +194,7 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
     await sock.relayMessage(jid, outgoing.message, { messageId: outgoing.key.id })
     return outgoing
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await rm(dir, { recursive: true, force: true }).catch(() => {})
   }
 }
 
@@ -174,6 +224,6 @@ export async function sendRandomSoundEffect(sock, jid, quoted) {
       seconds: Math.ceil(effect.seconds)
     }, { quoted })
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await rm(dir, { recursive: true, force: true }).catch(() => {})
   }
 }
