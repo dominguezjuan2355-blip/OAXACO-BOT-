@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { createVideoSoundSticker, sendRandomSoundEffect } from './plugins/sound-sticker.js'
 import { downloadLicensedYouTubeAudio } from './plugins/youtube-audio.js'
+import { searchAndDownloadJamendoAudio } from './plugins/jamendo-audio.js'
 
 const prefix = process.env.PREFIX || '.'
 const botName = process.env.BOT_NAME || 'OAXACO BOT'
@@ -277,6 +278,21 @@ export async function handleMessage(sock, msg) {
       } catch (error) {
         console.error('Error en descarga de audio con licencia:', error?.message || error)
         return reply('No pude enviar ese audio: ' + String(error?.message || 'error desconocido').slice(0, 220))
+      }
+    }
+    if (isAudio) {
+      try {
+        await reply('🎵 Buscando una pista completa con descarga permitida…')
+        const result = await searchAndDownloadJamendoAudio(input)
+        return sock.sendMessage(jid, {
+          audio: result.buffer,
+          mimetype: 'audio/mpeg',
+          fileName: result.fileName,
+          ptt: false
+        }, { quoted: msg })
+      } catch (error) {
+        console.error('Error buscando audio abierto:', error?.message || error)
+        return reply('🎵 ' + String(error?.message || 'No encontré una pista descargable.').slice(0, 260))
       }
     }
     const query = encodeURIComponent(input)
