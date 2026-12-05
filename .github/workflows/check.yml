@@ -2,7 +2,7 @@ name: OAXACO BOT checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, web-connect-foundation]
   pull_request:
     branches: [main]
 

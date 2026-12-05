@@ -3,6 +3,9 @@ import { downloadContentFromMessage } from '@whiskeysockets/baileys'
 import sharp from 'sharp'
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { createVideoSoundSticker, sendRandomSoundEffect } from './plugins/sound-sticker.js'
+import { downloadLicensedYouTubeAudio } from './plugins/youtube-audio.js'
+import { searchAndDownloadJamendoAudio } from './plugins/jamendo-audio.js'
+import { searchAndDownloadCommonsVideo } from './plugins/commons-video.js'
 
 const prefix = process.env.PREFIX || '.'
 const botName = process.env.BOT_NAME || 'OAXACO BOT'
@@ -216,7 +219,7 @@ export async function handleMessage(sock, msg) {
 
   if (cmd === 'menu' || cmd === 'help') {
     try {
-      const menuGif = await readFile('./assets/menu.mp4')
+      const menuGif = await readFile(new URL('../assets/menu.mp4', import.meta.url))
       return sock.sendMessage(jid, { video: menuGif, gifPlayback: true, caption: menu }, { quoted: msg })
     } catch (error) {
       if (error?.code !== 'ENOENT') console.error('No se pudo cargar assets/menu.gif:', error?.message || error)
@@ -236,6 +239,7 @@ export async function handleMessage(sock, msg) {
       : '🎬 Usa .play2 título o pega un enlace directo a un MP4 autorizado.')
 
     const isAudio = cmd === 'play' || cmd === 'audio'
+    if (isAudio && /\bk[\s-]?pop\b/i.test(input)) return reply('😭 No encontramos tu mierda.')
     const directMedia = /^https:\/\//i.test(input) && /\.(mp3|m4a|ogg|opus|wav|mp4|webm)(?:[?#].*)?$/i.test(input)
     if (directMedia) {
       const isVideo = /\.(mp4|webm)(?:[?#].*)?$/i.test(input)
@@ -262,15 +266,62 @@ export async function handleMessage(sock, msg) {
         return reply('No pude descargar ese archivo: ' + String(error?.message || 'error desconocido').slice(0, 180))
       }
     }
+    if (isAudio && /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\//i.test(input)) {
+      try {
+        await reply('🔎 Revisando licencia y preparando el audio…')
+        const result = await downloadLicensedYouTubeAudio(input)
+        return sock.sendMessage(jid, {
+          audio: result.buffer,
+          mimetype: 'audio/mpeg',
+          fileName: result.title.replace(/[\\/:*?"<>|]/g, '_') + '.mp3',
+          ptt: false
+        }, { quoted: msg })
+      } catch (error) {
+        console.error('Error en descarga de audio con licencia:', error?.message || error)
+        return reply('No pude enviar ese audio: ' + String(error?.message || 'error desconocido').slice(0, 220))
+      }
+    }
+    if (isAudio) {
+      try {
+        await reply('🎵 Buscando una pista completa con descarga permitida…')
+        const result = await searchAndDownloadJamendoAudio(input)
+        return sock.sendMessage(jid, {
+          audio: result.buffer,
+          mimetype: 'audio/mpeg',
+          fileName: result.fileName,
+          ptt: false
+        }, { quoted: msg })
+      } catch (error) {
+        console.error('Error buscando audio abierto:', error?.message || error)
+        return reply('🎵 ' + String(error?.message || 'No encontré una pista descargable.').slice(0, 260))
+      }
+    }
+    if (!isAudio) {
+      try {
+        await reply('🎬 Buscando un video con licencia abierta…')
+        const result = await searchAndDownloadCommonsVideo(input)
+        return sock.sendMessage(jid, {
+          video: result.buffer,
+          mimetype: result.mime,
+          fileName: result.fileName,
+          caption: '🎬 *' + result.title + '*\\n' +
+            result.license + '\\n' + result.source
+        }, { quoted: msg })
+      } catch (error) {
+        console.error('Error buscando video con licencia abierta:', error?.message || error)
+        return reply('🎬 ' + String(error?.message || 'No encontré un video descargable.').slice(0, 240))
+      }
+    }
     const query = encodeURIComponent(input)
     const url = isAudio
       ? 'https://music.youtube.com/search?q=' + query
       : 'https://www.youtube.com/results?search_query=' + query
-    return reply((isAudio ? '🎵 *Búsqueda de música*' : '🎬 *Búsqueda de videos*') + '\n' + input + '\n' + url + '\n\nPara enviar un archivo, pega un enlace directo a un MP3/MP4 que tengas permiso de descargar.')
+    return reply((isAudio ? '🎵 *Búsqueda de música*' : '🎬 *Búsqueda de videos*') + '\n' + input + '\n' + url + '\n\nPara descargar desde YouTube, el video debe mostrar licencia Creative Commons o ser de dominio público. También puedes pegar un enlace directo a un archivo que tengas permiso de usar.')
   }
   if (cmd === 'pin' || cmd === 'img' || cmd === 'imagen' || cmd === 'image') {
     const query = argumentText.trim()
     if (!query) return reply('📌 Escribe qué imagen quieres buscar. Ejemplo: .pin anime Oaxaca')
+    if (/\bk[\s-]?pop\b/i.test(query)) return reply('😭 No encontramos tu mierda.')
     try {
       if (/^https:\/\//i.test(query) && /\.(png|jpe?g|webp|gif)(?:[?#].*)?$/i.test(query)) {
         const response = await fetch(query, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'OAXACO-BOT/1.0' } })
