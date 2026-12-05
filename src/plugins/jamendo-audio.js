@@ -1,6 +1,3 @@
-import { mkdtemp, stat, readFile, writeFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 const MAX_AUDIO_BYTES = 16 * 1024 * 1024
 const MAX_SECONDS = 15 * 60
 const API_BASE = 'https://api.jamendo.com/v3.0'
@@ -29,11 +26,38 @@ async function fetchJson(url) {
   return response.json()
 }
 
+async function readBoundedAudio(response) {
+  const declaredSize = Number(response.headers.get('content-length') || 0)
+  if (declaredSize > MAX_AUDIO_BYTES) {
+    throw new Error('La pista completa supera 16 MB; no se dividirá en partes.')
+  }
+  if (!response.body) throw new Error('Jamendo no entregó el contenido de audio.')
+  const reader = response.body.getReader()
+  const chunks = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > MAX_AUDIO_BYTES) {
+        await reader.cancel()
+        throw new Error('La pista completa supera 16 MB; no se dividirá en partes.')
+      }
+      chunks.push(Buffer.from(value))
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  if (!total) throw new Error('La pista descargada está vacía.')
+  return Buffer.concat(chunks, total)
+}
+
 export async function searchAndDownloadJamendoAudio(query) {
   const clientId = process.env.JAMENDO_CLIENT_ID?.trim()
   if (!clientId) {
     const searchUrl = 'https://www.jamendo.com/search?q=' + encodeURIComponent(query)
-    throw new Error('Falta configurar JAMENDO_CLIENT_ID gratis en el archivo .env. Puedes buscar mientras tanto: ' + searchUrl)
+    throw new Error('Falta configurar JAMENDO_CLIENT_ID gratis en el archivo .env. Búsqueda web: ' + searchUrl)
   }
 
   const endpoint = new URL(API_BASE + '/tracks/')
@@ -55,7 +79,6 @@ export async function searchAndDownloadJamendoAudio(query) {
     item?.id &&
     item?.audiodownload_allowed === true &&
     typeof item?.audiodownload === 'string' &&
-    /^https:\/\//i.test(item.audiodownload) &&
     isCreativeCommons(item)
   )
   if (!track) {
@@ -63,8 +86,17 @@ export async function searchAndDownloadJamendoAudio(query) {
   }
 
   const duration = Number(track.duration || 0)
-  if (duration > MAX_SECONDS) throw new Error('La pista supera el límite de 15 minutos.')
-  const audioResponse = await fetch(track.audiodownload, {
+  if (!duration || duration > MAX_SECONDS) {
+    throw new Error(duration > MAX_SECONDS
+      ? 'La pista supera el límite de 15 minutos.'
+      : 'Jamendo no informó la duración de esta pista.')
+  }
+
+  const audioUrl = new URL(track.audiodownload)
+  if (audioUrl.protocol !== 'https:' || !(audioUrl.hostname === 'jamendo.com' || audioUrl.hostname.endsWith('.jamendo.com'))) {
+    throw new Error('Jamendo devolvió un servidor de audio no reconocido.')
+  }
+  const audioResponse = await fetch(audioUrl, {
     headers: { 'user-agent': 'OAXACO-BOT/1.0' },
     signal: AbortSignal.timeout(45000),
     redirect: 'follow'
@@ -74,32 +106,14 @@ export async function searchAndDownloadJamendoAudio(query) {
   if (type && !type.startsWith('audio/') && !type.includes('octet-stream')) {
     throw new Error('Jamendo no devolvió un archivo de audio.')
   }
-  const declaredSize = Number(audioResponse.headers.get('content-length') || 0)
-  if (declaredSize > MAX_AUDIO_BYTES) {
-    throw new Error('La pista completa supera 16 MB; no se dividirá en partes.')
-  }
-  const buffer = Buffer.from(await audioResponse.arrayBuffer())
-  if (!buffer.length || buffer.length > MAX_AUDIO_BYTES) {
-    throw new Error('La pista completa supera 16 MB o está vacía; no se dividirá en partes.')
-  }
-
-  // Verifica el contenedor y conserva el archivo original para respetar la licencia.
-  const dir = await mkdtemp(path.join(tmpdir(), 'oaxaco-jamendo-'))
-  const filePath = path.join(dir, 'track.mp3')
-  try {
-    await writeFile(filePath, buffer)
-    const info = await stat(filePath)
-    if (!info.size) throw new Error('El archivo descargado está vacío.')
-    return {
-      buffer: await readFile(filePath),
-      title: String(track.name || 'Audio').slice(0, 100),
-      artist: String(track.artist_name || 'Artista independiente').slice(0, 80),
-      fileName: cleanFileName(track.name + ' - ' + track.artist_name) + '.mp3',
-      license: String(track.license_ccurl),
-      source: String(track.shareurl || 'https://www.jamendo.com/track/' + track.id),
-      seconds: Math.ceil(duration)
-    }
-  } finally {
-    await rm(dir, { recursive: true, force: true }).catch(() => {})
+  const buffer = await readBoundedAudio(audioResponse)
+  return {
+    buffer,
+    title: String(track.name || 'Audio').slice(0, 100),
+    artist: String(track.artist_name || 'Artista independiente').slice(0, 80),
+    fileName: cleanFileName(track.name + ' - ' + track.artist_name) + '.mp3',
+    license: String(track.license_ccurl),
+    source: String(track.shareurl || 'https://www.jamendo.com/track/' + track.id),
+    seconds: Math.ceil(duration)
   }
 }
