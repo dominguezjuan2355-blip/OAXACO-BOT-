@@ -28,6 +28,57 @@ async function fetchBuffer(url, maxBytes, expectedPrefix) {
   return { buffer, type }
 }
 
+
+function reusableAudioLicense(value) {
+  const license = String(value || '').toLowerCase()
+  return /creativecommons\.org\/licenses\/by\/|creativecommons\.org\/licenses\/by-sa\/|creativecommons\.org\/publicdomain\/(zero|mark)\//.test(license)
+}
+
+async function findArchiveAudio(query) {
+  const searchUrl = new URL('https://archive.org/advancedsearch.php')
+  searchUrl.searchParams.set('q', 'mediatype:audio AND (title:(' + query + ') OR creator:(' + query + '))')
+  for (const field of ['identifier', 'title', 'creator', 'licenseurl']) searchUrl.searchParams.append('fl[]', field)
+  searchUrl.searchParams.set('rows', '6')
+  searchUrl.searchParams.set('output', 'json')
+  const search = await fetchJson(searchUrl.toString(), 20000)
+  for (const item of search.response?.docs || []) {
+    if (!item.identifier || !reusableAudioLicense(item.licenseurl)) continue
+    try {
+      const metadata = await fetchJson('https://archive.org/metadata/' + encodeURIComponent(item.identifier), 20000)
+      const license = metadata.metadata?.licenseurl || item.licenseurl
+      if (!reusableAudioLicense(license)) continue
+      const files = (metadata.files || []).filter(file => {
+        const name = String(file.name || '')
+        const format = String(file.format || '').toLowerCase()
+        const size = Number(file.size || 0)
+        return /\.(mp3|ogg|oga|opus|flac|wav)$/i.test(name) &&
+          /^(mp3|vbr mp3|ogg vorbis|flac|wav|wave)$/i.test(format) &&
+          size > 0 && size <= MAX_AUDIO_BYTES &&
+          !file.private && !file.source
+      }).sort((a, b) => Number(a.size) - Number(b.size))
+      for (const file of files) {
+        const fileUrl = 'https://archive.org/download/' +
+          encodeURIComponent(item.identifier) + '/' +
+          String(file.name).split('/').map(encodeURIComponent).join('/')
+        try {
+          const { buffer, type } = await fetchBuffer(fileUrl, MAX_AUDIO_BYTES, 'audio/')
+          return {
+            buffer,
+            type,
+            title: item.title || file.name,
+            creator: item.creator || '',
+            license,
+            source: 'https://archive.org/details/' + encodeURIComponent(item.identifier)
+          }
+        } catch {}
+      }
+    } catch (error) {
+      console.error('No se pudo consultar audio de Internet Archive:', error?.message || error)
+    }
+  }
+  return null
+}
+
 function commonsApi(params) {
   const url = new URL('https://commons.wikimedia.org/w/api.php')
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
@@ -217,7 +268,28 @@ export async function handleMediaSearch(sock, msg) {
         console.error('Búsqueda de audio con licencia abierta no disponible:', error?.message || error)
       }
 
-      await reply('🎵 No encontré una grabación completa con licencia abierta para enviar. No puedo descargar canciones comerciales sin autorización. Escúchala completa en un servicio oficial:\n' + officialLinks)
+      // Fallback de música completa en Internet Archive: solo licencias que permiten reutilización comercial.
+      try {
+        const archived = await findArchiveAudio(first ? first.trackName + ' ' + first.artistName : query)
+        if (archived) {
+          await sock.sendMessage(jid, {
+            audio: archived.buffer,
+            mimetype: archived.type,
+            fileName: String(archived.title || 'audio').slice(0, 90),
+            ptt: false
+          }, { quoted: msg })
+          await reply('🎵 *AUDIO ENVIADO DESDE INTERNET ARCHIVE*\\n' +
+            String(archived.title || query).slice(0, 140) +
+            (archived.creator ? '\\nArtista: ' + String(archived.creator).slice(0, 100) : '') +
+            '\\nLicencia declarada: ' + archived.license +
+            '\\nFuente: ' + archived.source)
+          return true
+        }
+      } catch (error) {
+        console.error('Búsqueda de música abierta en Internet Archive no disponible:', error?.message || error)
+      }
+
+      await reply('🎵 No encontré una grabación completa con licencia abierta que permita reutilización comercial. No puedo descargar canciones comerciales sin autorización. Escúchala en un servicio oficial:\\n' + officialLinks)
       return true
     }
 
