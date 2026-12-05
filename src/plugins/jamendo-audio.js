@@ -1,11 +1,6 @@
 import { mkdtemp, stat, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
-import ffmpegPath from 'ffmpeg-static'
-
-const execFileAsync = promisify(execFile)
 const MAX_AUDIO_BYTES = 16 * 1024 * 1024
 const MAX_SECONDS = 15 * 60
 const API_BASE = 'https://api.jamendo.com/v3.0'
