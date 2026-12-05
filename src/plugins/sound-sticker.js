@@ -17,7 +17,8 @@ const AUDIO_MIMETYPE = 'audio/ogg; codecs=opus'
 const STICKER_AUDIO_FIELD_TAG = (26 << 3) | 2
 const pendingAudio = new Map()
 const PATCHED = Symbol.for('oaxaco.sound-sticker-patch')
-const MAX_SECONDS = 25
+const MAX_AUDIO_SECONDS = 60
+const MAX_STICKER_SECONDS = 10
 const MAX_INPUT_BYTES = 64 * 1024 * 1024
 const MAX_STICKER_BYTES = 500 * 1024
 
@@ -114,8 +115,10 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
     if (!mediaInfo.hasAudio) {
       throw new Error('Ese video no contiene una pista de audio compatible. Prueba con otro video que sí tenga sonido.')
     }
-    const declaredDuration = Number(videoMessage?.seconds) || mediaInfo.duration || MAX_SECONDS
-    const duration = Math.min(MAX_SECONDS, Math.max(1, declaredDuration), mediaInfo.duration || MAX_SECONDS)
+    const declaredDuration = Number(videoMessage?.seconds) || mediaInfo.duration || MAX_AUDIO_SECONDS
+    const audioDuration = Math.min(MAX_AUDIO_SECONDS, Math.max(1, declaredDuration), mediaInfo.duration || MAX_AUDIO_SECONDS)
+    // WhatsApp limita la animación del sticker; el audio adjunto puede durar hasta 60 s.
+    const stickerDuration = Math.min(MAX_STICKER_SECONDS, audioDuration)
 
     let converted = false
     let lastError = null
@@ -127,7 +130,7 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
     ]) {
       try {
         await runFfmpeg([
-          '-i', input, '-t', String(duration), '-an',
+          '-i', input, '-t', String(stickerDuration), '-an',
           '-vf', `fps=${preset.fps},scale=512:512:force_original_aspect_ratio=increase,crop=512:512`,
           '-c:v', 'libwebp', '-lossless', '0', '-q:v', String(preset.quality),
           '-compression_level', '4', '-loop', '0', webp
@@ -147,7 +150,7 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
     }
 
     await runFfmpeg([
-      '-i', input, '-t', String(duration), '-vn', '-map', '0:a:0',
+      '-i', input, '-t', String(audioDuration), '-vn', '-map', '0:a:0',
       '-af', 'aresample=48000:first_pts=0,asetpts=N/SR/TB',
       '-ac', '1', '-c:a', 'libopus', '-b:a', '32k', '-ar', '48000',
       '-map_metadata', '-1', ogg
@@ -158,7 +161,7 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
     if (!stickerBytes.length || stickerBytes.length > MAX_STICKER_BYTES) {
       throw new Error('El sticker final no cumple el límite de tamaño de WhatsApp.')
     }
-    const seconds = Math.max(1, Math.ceil(duration))
+    const seconds = Math.max(1, Math.ceil(audioDuration))
 
     const uploadedAudio = await upload(sock, { audio: audioBytes, mimetype: AUDIO_MIMETYPE, seconds })
     const uploadedSticker = await upload(sock, { sticker: stickerBytes, isAnimated: true })
