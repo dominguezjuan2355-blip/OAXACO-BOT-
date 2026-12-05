@@ -38,7 +38,7 @@ No compartas el código de vinculación ni la carpeta `OaxacoSessions`.
 - `.mute` es una moderación del bot: elimina mensajes de la persona silenciada mientras el bot está conectado.
 - `.sa` sin video genera un efecto de sonido. Al responder a un video, intenta crear un sticker animado con el audio del video (máximo 25 segundos). El sticker con audio usa un formato no oficial de WhatsApp y puede no ser compatible con todos los clientes.
 - Los módulos heredados de `modules/` son archivos de referencia y no todos están conectados al manejador principal.
-- La revisión automática de GitHub comprueba la instalación de dependencias y la sintaxis JavaScript; no sustituye una prueba real de WhatsApp. El descargador de YouTube también exige una duración informada y verificable antes de procesar el archivo.
+- La revisión automática de GitHub instala dependencias, comprueba la sintaxis JavaScript y ejecuta pruebas automatizadas sin conexión para los módulos de audio y video; no sustituye una prueba real de WhatsApp. El descargador de YouTube también exige una duración informada y verificable antes de procesar el archivo.
 
 ## Seguridad
 
