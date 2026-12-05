@@ -4,8 +4,8 @@ const API_URL = 'https://commons.wikimedia.org/w/api.php'
 function cleanFileName(value) {
   return String(value || 'video')
     .normalize('NFKC')
-    .replace(/[\\\\/:*?"<>|\\u0000-\\u001f]/g, '_')
-    .replace(/\\s+/g, ' ')
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
+    .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 100) || 'video'
 }
@@ -13,9 +13,9 @@ function cleanFileName(value) {
 function allowedLicense(metadata) {
   const name = String(metadata?.LicenseShortName?.value || '')
   const url = String(metadata?.LicenseUrl?.value || '')
-  const recognizedName = /\\bCC\\s*BY(?:-SA)?\\b|\\bCC0\\b|public domain/i.test(name)
-  const recognizedUrl = /creativecommons\\.org\\/(licenses|publicdomain)\\//i.test(url) ||
-    /wikimedia\\.org|wikipedia\\.org/i.test(url)
+  const recognizedName = /\bCC\s*BY(?:-SA)?\b|\bCC0\b|public domain/i.test(name)
+  const recognizedUrl = /creativecommons\.org\/(licenses|publicdomain)\//i.test(url) ||
+    /wikimedia\.org|wikipedia\.org/i.test(url)
   return recognizedName && recognizedUrl
 }
 
@@ -55,7 +55,6 @@ export async function searchAndDownloadCommonsVideo(query) {
   endpoint.searchParams.set('gsrlimit', '10')
   endpoint.searchParams.set('prop', 'imageinfo')
   endpoint.searchParams.set('iiprop', 'url|size|mime|extmetadata')
-  endpoint.searchParams.set('iiurlwidth', '640')
 
   const response = await fetch(endpoint, {
     headers: { accept: 'application/json', 'user-agent': 'OAXACO-BOT/1.0 (open media search)' },
@@ -68,7 +67,7 @@ export async function searchAndDownloadCommonsVideo(query) {
     const info = page?.imageinfo?.[0]
     return { page, info, metadata: info?.extmetadata || {} }
   }).filter(item =>
-    item.info?.mime && /^video\\/(mp4|webm|ogg)$/i.test(item.info.mime) &&
+    item.info?.mime && /^video\/(mp4|webm|ogg)$/i.test(item.info.mime) &&
     typeof item.info.url === 'string' &&
     allowedLicense(item.metadata)
   )
@@ -88,15 +87,16 @@ export async function searchAndDownloadCommonsVideo(query) {
       })
       if (!download.ok) continue
       const mime = (download.headers.get('content-type') || item.info.mime).split(';')[0].toLowerCase()
-      if (!/^video\\/(mp4|webm|ogg)$/i.test(mime)) continue
+      if (!/^video\/(mp4|webm|ogg)$/i.test(mime)) continue
       const buffer = await readBounded(download)
       const license = String(item.metadata.LicenseShortName?.value || 'Licencia abierta')
       const source = 'https://commons.wikimedia.org/wiki/' + encodeURIComponent(item.page.title).replace(/%20/g, '_')
+      const extension = mime === 'video/mp4' ? '.mp4' : mime === 'video/webm' ? '.webm' : '.ogv'
       return {
         buffer,
         mime,
         title: String(item.page.title || 'Video').replace(/^File:/, '').slice(0, 140),
-        fileName: cleanFileName(item.page.title?.replace(/^File:/, 'video')) + (mime === 'video/mp4' ? '.mp4' : mime === 'video/webm' ? '.webm' : '.ogv'),
+        fileName: cleanFileName(item.page.title?.replace(/^File:/, 'video')) + extension,
         license,
         source
       }
