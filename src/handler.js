@@ -235,8 +235,8 @@ export async function handleMessage(sock, msg) {
   if (cmd === 'play' || cmd === 'audio' || cmd === 'play2' || cmd === 'video') {
     const input = argumentText.trim()
     if (!input) return reply(cmd === 'play'
-      ? '🎵 Usa .play canción/artista o pega un enlace directo a un MP3 autorizado.'
-      : '🎬 Usa .play2 título o pega un enlace directo a un MP4 autorizado.')
+      ? '🎵 Usa .play seguido del nombre de una pista con descarga permitida.'
+      : '🎬 Usa .play2 seguido del tema de un video con licencia abierta.')
 
     const isAudio = cmd === 'play' || cmd === 'audio'
     if (isAudio && /\bk[\s-]?pop\b/i.test(input)) return reply('😭 No encontramos tu mierda.')
@@ -347,7 +347,11 @@ export async function handleMessage(sock, msg) {
       const albumItems = []
       for (const item of results) {
         try {
-          const imageResponse = await fetch(item.url, {
+          const imageUrl = new URL(item.url)
+          if (imageUrl.protocol !== 'https:' || !(imageUrl.hostname === 'pinimg.com' || imageUrl.hostname.endsWith('.pinimg.com'))) {
+            throw new Error('Pinterest devolvió un servidor de imágenes no reconocido')
+          }
+          const imageResponse = await fetch(imageUrl, {
             headers: { 'user-agent': 'Mozilla/5.0 (compatible; OAXACO-BOT/1.0)', referer: 'https://www.pinterest.com/' },
             signal: AbortSignal.timeout(20000)
           })
