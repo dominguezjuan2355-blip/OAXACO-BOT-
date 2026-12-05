@@ -1,10 +1,14 @@
 import youtubedl from 'youtube-dl-exec'
-import { mkdtemp, stat, readFile, rm } from 'node:fs/promises'
+import ffmpegPath from 'ffmpeg-static'
+import { mkdtemp, stat, readFile, rm, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 
+const execFileAsync = promisify(execFile)
 const MAX_AUDIO_BYTES = 16 * 1024 * 1024
-const MAX_SECONDS = 8 * 60
+const MAX_SECONDS = 15 * 60
 
 function isAllowedLicense(metadata) {
   const license = String(metadata?.license || '').toLowerCase()
@@ -36,29 +40,33 @@ export async function downloadLicensedYouTubeAudio(input) {
     throw new Error('No pude verificar que el video tenga licencia Creative Commons o sea de dominio público. No lo descargaré.')
   }
   const seconds = Number(metadata.duration || 0)
-  if (seconds > MAX_SECONDS) throw new Error('El audio supera el límite de 8 minutos.')
+  if (seconds > MAX_SECONDS) throw new Error('El audio supera el límite de 15 minutos.')
   const dir = await mkdtemp(path.join(tmpdir(), 'oaxaco-audio-'))
-  const output = path.join(dir, 'audio.%(ext)s')
+  const sourceTemplate = path.join(dir, 'source.%(ext)s')
+  const mp3Path = path.join(dir, 'audio-completo.mp3')
   try {
     await youtubedl(url, {
-      format: 'bestaudio[ext=m4a]',
-      output,
-      maxFilesize: '16M',
+      format: 'bestaudio',
+      output: sourceTemplate,
       noPlaylist: true,
       noWarnings: true,
       noCallHome: true,
-      socketTimeout: 25,
+      socketTimeout: 35,
       retries: 2
     })
-    const { readdir } = await import('node:fs/promises')
     const files = await readdir(dir)
-    const audioFile = files.find(name => name.startsWith('audio.'))
-    if (!audioFile) throw new Error('YouTube no entregó un archivo de audio.')
-    const filePath = path.join(dir, audioFile)
-    const info = await stat(filePath)
-    if (!info.size || info.size > MAX_AUDIO_BYTES) throw new Error('El audio está vacío o supera 16 MB.')
+    const sourceName = files.find(name => name.startsWith('source.'))
+    if (!sourceName) throw new Error('YouTube no entregó la pista de audio.')
+    const sourcePath = path.join(dir, sourceName)
+    await execFileAsync(ffmpegPath, [
+      '-y', '-i', sourcePath,
+      '-vn', '-codec:a', 'libmp3lame', '-b:a', '128k',
+      '-map_metadata', '-1', mp3Path
+    ], { timeout: 120000, maxBuffer: 2 * 1024 * 1024 })
+    const info = await stat(mp3Path)
+    if (!info.size || info.size > MAX_AUDIO_BYTES) throw new Error('El audio completo supera el límite de 16 MB de WhatsApp; no se dividirá en partes.')
     return {
-      buffer: await readFile(filePath),
+      buffer: await readFile(mp3Path),
       title: String(metadata.title || 'Audio').slice(0, 120),
       seconds: Math.ceil(seconds)
     }
