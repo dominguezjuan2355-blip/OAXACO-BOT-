@@ -20,8 +20,8 @@ const pendingAudio = new Map()
 const STICKER_PATCHED = Symbol.for('oaxaco.sound-sticker-patch')
 const MESSAGE_PATCHED = Symbol.for('oaxaco.sound-sticker-message-patch')
 let encodingSoundSticker = false
-const MAX_AUDIO_SECONDS = 60
-const MAX_STICKER_SECONDS = 60
+const MAX_AUDIO_SECONDS = 25
+const MAX_STICKER_SECONDS = 25
 const MAX_INPUT_BYTES = 64 * 1024 * 1024
 
 function keyOf(hash) {
@@ -219,6 +219,7 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
       fileEncSha256: audio.fileEncSha256,
       directPath: audio.directPath,
       mediaKeyTimestamp: audio.mediaKeyTimestamp || Math.floor(Date.now() / 1000),
+      streamingSidecar: audio.streamingSidecar,
       waveform: waveform()
     })).finish()
 
