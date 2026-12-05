@@ -6,7 +6,8 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "check": "node --check index.js && find core database modules src -type f -name '*.js' -print0 | xargs -0 -n1 node --check"
+    "check": "node --check index.js && find core database modules src -type f -name '*.js' -print0 | xargs -0 -n1 node --check",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=22"
