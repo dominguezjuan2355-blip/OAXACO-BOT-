@@ -269,8 +269,8 @@ export async function handleMessage(sock, msg) {
         const result = await downloadLicensedYouTubeAudio(input)
         return sock.sendMessage(jid, {
           audio: result.buffer,
-          mimetype: 'audio/mp4',
-          fileName: result.title.replace(/[\\/:*?"<>|]/g, '_') + '.m4a',
+          mimetype: 'audio/mpeg',
+          fileName: result.title.replace(/[\\/:*?"<>|]/g, '_') + '.mp3',
           ptt: false
         }, { quoted: msg })
       } catch (error) {
