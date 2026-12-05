@@ -240,31 +240,8 @@ export async function handleMessage(sock, msg) {
 
     const isAudio = cmd === 'play' || cmd === 'audio'
     if (isAudio && /\bk[\s-]?pop\b/i.test(input)) return reply('😭 No encontramos tu mierda.')
-    const directMedia = /^https:\/\//i.test(input) && /\.(mp3|m4a|ogg|opus|wav|mp4|webm)(?:[?#].*)?$/i.test(input)
-    if (directMedia) {
-      const isVideo = /\.(mp4|webm)(?:[?#].*)?$/i.test(input)
-      if ((isAudio && isVideo) || (!isAudio && !isVideo)) {
-        return reply(isAudio ? 'Ese enlace parece ser un video, no audio.' : 'Ese enlace parece ser audio, no video.')
-      }
-      try {
-        const response = await fetch(input, { signal: AbortSignal.timeout(25000), headers: { 'user-agent': 'OAXACO-BOT/1.0' } })
-        if (!response.ok) throw new Error('HTTP ' + response.status)
-        const type = response.headers.get('content-type') || ''
-        if (type && !(isAudio ? type.startsWith('audio/') || type === 'application/octet-stream' : type.startsWith('video/') || type === 'application/octet-stream')) {
-          throw new Error('El servidor no entregó un archivo multimedia válido.')
-        }
-        const declaredLength = Number(response.headers.get('content-length') || 0)
-        const limit = isAudio ? 16 * 1024 * 1024 : 48 * 1024 * 1024
-        if (declaredLength > limit) throw new Error('El archivo supera el límite permitido.')
-        const buffer = Buffer.from(await response.arrayBuffer())
-        if (!buffer.length || buffer.length > limit) throw new Error('El archivo está vacío o supera el límite permitido.')
-        return isAudio
-          ? sock.sendMessage(jid, { audio: buffer, mimetype: type.startsWith('audio/') ? type : 'audio/mpeg', fileName: 'audio' }, { quoted: msg })
-          : sock.sendMessage(jid, { video: buffer, mimetype: type.startsWith('video/') ? type : 'video/mp4', caption: '🎬 Video' }, { quoted: msg })
-      } catch (error) {
-        console.error('Error descargando archivo autorizado:', error?.message || error)
-        return reply('No pude descargar ese archivo: ' + String(error?.message || 'error desconocido').slice(0, 180))
-      }
+    if (/^https?:\/\//i.test(input) && !(isAudio && /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\//i.test(input))) {
+      return reply('Por seguridad no descargo archivos desde enlaces arbitrarios. Usa .play con el nombre de una pista permitida o .play2 con el tema del video.')
     }
     if (isAudio && /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\//i.test(input)) {
       try {
@@ -304,7 +281,7 @@ export async function handleMessage(sock, msg) {
           video: result.buffer,
           mimetype: result.mime,
           fileName: result.fileName,
-          caption: '🎬 *' + result.title + '*\\n' +
+          caption: '🎬 *' + result.title + '*\n' +
             result.license + '\\n' + result.source
         }, { quoted: msg })
       } catch (error) {
@@ -323,16 +300,8 @@ export async function handleMessage(sock, msg) {
     if (!query) return reply('📌 Escribe qué imagen quieres buscar. Ejemplo: .pin anime Oaxaca')
     if (/\bk[\s-]?pop\b/i.test(query)) return reply('😭 No encontramos tu mierda.')
     try {
-      if (/^https:\/\//i.test(query) && /\.(png|jpe?g|webp|gif)(?:[?#].*)?$/i.test(query)) {
-        const response = await fetch(query, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'OAXACO-BOT/1.0' } })
-        if (!response.ok) throw new Error('HTTP ' + response.status)
-        const type = response.headers.get('content-type') || ''
-        if (!type.startsWith('image/')) throw new Error('El enlace no contiene una imagen.')
-        const length = Number(response.headers.get('content-length') || 0)
-        if (length > 10 * 1024 * 1024) throw new Error('La imagen supera 10 MB.')
-        const buffer = Buffer.from(await response.arrayBuffer())
-        if (!buffer.length || buffer.length > 10 * 1024 * 1024) throw new Error('La imagen está vacía o supera 10 MB.')
-        return sock.sendMessage(jid, { image: buffer, caption: '🖼️ Imagen enviada por OAXACO BOT' }, { quoted: msg })
+      if (/^https?:\/\//i.test(query)) {
+        return reply('Por seguridad no descargo imágenes desde enlaces arbitrarios. Escribe el tema para buscarlas en Pinterest.')
       }
 
       const sourceUrl = '/search/pins/?q=' + encodeURIComponent(query)
