@@ -282,15 +282,15 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
       '-i', intermediate, '-ac', '1', '-c:a', 'libopus', '-b:a', '32k', ogg
     ])
     const audioBytes = await readFile(ogg)
-    const stickerBytes = await readFile(webp)
+    const finalStickerBytes = stickerBytes
     if (!audioBytes.length) throw new Error('FFmpeg no pudo extraer el audio del video.')
-    if (!stickerBytes.length) {
+    if (!finalStickerBytes?.length) {
       throw new Error('FFmpeg generó un sticker vacío.')
     }
     const seconds = Math.max(1, Math.ceil(audioDuration))
 
     const uploadedAudio = await upload(sock, { audio: audioBytes, mimetype: AUDIO_MIMETYPE, seconds, ptt: false })
-    const uploadedSticker = await upload(sock, { sticker: stickerBytes, isAnimated: true })
+    const uploadedSticker = await upload(sock, { sticker: finalStickerBytes, isAnimated: true })
     const audio = uploadedAudio?.audioMessage
     const sticker = uploadedSticker?.stickerMessage
     if (!audio?.url || !audio?.mediaKey || !sticker?.fileSha256) {
