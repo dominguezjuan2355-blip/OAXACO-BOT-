@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { createVideoSoundSticker, sendRandomSoundEffect } from './plugins/sound-sticker.js'
 import { downloadLicensedYouTubeAudio } from './plugins/youtube-audio.js'
 import { searchAndDownloadJamendoAudio } from './plugins/jamendo-audio.js'
+import { searchAndDownloadCommonsVideo } from './plugins/commons-video.js'
 
 const prefix = process.env.PREFIX || '.'
 const botName = process.env.BOT_NAME || 'OAXACO BOT'
@@ -293,6 +294,22 @@ export async function handleMessage(sock, msg) {
       } catch (error) {
         console.error('Error buscando audio abierto:', error?.message || error)
         return reply('🎵 ' + String(error?.message || 'No encontré una pista descargable.').slice(0, 260))
+      }
+    }
+    if (!isAudio) {
+      try {
+        await reply('🎬 Buscando un video con licencia abierta…')
+        const result = await searchAndDownloadCommonsVideo(input)
+        return sock.sendMessage(jid, {
+          video: result.buffer,
+          mimetype: result.mime,
+          fileName: result.fileName,
+          caption: '🎬 *' + result.title + '*\\n' +
+            result.license + '\\n' + result.source
+        }, { quoted: msg })
+      } catch (error) {
+        console.error('Error buscando video con licencia abierta:', error?.message || error)
+        return reply('🎬 ' + String(error?.message || 'No encontré un video descargable.').slice(0, 240))
       }
     }
     const query = encodeURIComponent(input)
