@@ -49,8 +49,24 @@ async function saveConfig(config) {
 
 function isOwner(msg) {
   const expected = ownerNumber()
-  const senderJid = msg.key?.participant || msg.key?.remoteJid || ''
-  return Boolean(expected && cleanNumber(cleanJid(senderJid).split('@')[0]) === expected)
+  if (!expected) return false
+
+  // Baileys/WhatsApp can identify the same account with a LID and
+  // expose its phone-number JID in one of the alternate key fields.
+  const senderIds = [
+    msg.key?.participantPn,
+    msg.key?.participantAlt,
+    msg.key?.senderPn,
+    msg.key?.remoteJidAlt,
+    msg.key?.participant,
+    msg.key?.remoteJid
+  ]
+
+  return senderIds.some(value => {
+    const jid = cleanJid(value)
+    const number = cleanNumber(jid.split('@')[0])
+    return number === expected
+  })
 }
 
 function getText(msg) {
