@@ -13,7 +13,8 @@ function isAllowedLicense(metadata) {
 
 function youtubeUrl(input) {
   if (/^[a-zA-Z0-9_-]{11}$/.test(input)) return 'https://www.youtube.com/watch?v=' + input
-  const parsed = new URL(input)
+  const normalized = /^https?:\/\//i.test(input) ? input : 'https://' + input
+  const parsed = new URL(normalized)
   if (!['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'www.youtube-nocookie.com'].includes(parsed.hostname)) {
     throw new Error('Por ahora solo acepto enlaces de YouTube.')
   }
@@ -40,7 +41,7 @@ export async function downloadLicensedYouTubeAudio(input) {
   const output = path.join(dir, 'audio.%(ext)s')
   try {
     await youtubedl(url, {
-      format: 'bestaudio[ext=m4a]/bestaudio',
+      format: 'bestaudio[ext=m4a]',
       output,
       maxFilesize: '16M',
       noPlaylist: true,
