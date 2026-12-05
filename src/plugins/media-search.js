@@ -1,3 +1,4 @@
+import { isKpopRelatedQuery, KPOP_BLOCK_MESSAGE } from './kpop-block.js'
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024
 const MAX_VIDEO_BYTES = 48 * 1024 * 1024
@@ -59,6 +60,10 @@ export async function handleMediaSearch(sock, msg) {
 
   const command = match[1].toLowerCase()
   const query = (match[2] || '').trim()
+  if (query && isKpopRelatedQuery(query)) {
+    await sock.sendMessage(jid, { text: KPOP_BLOCK_MESSAGE }, { quoted: msg })
+    return true
+  }
   const isAudio = command === 'play' || command === 'audio'
   const isVideo = command === 'play2' || command === 'video'
   const isSocial = ['tiktok', 'tt', 'instagram', 'ig', 'reels', 'reel', 'facebook', 'fb', 'fbdl'].includes(command)
