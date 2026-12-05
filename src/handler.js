@@ -237,6 +237,7 @@ export async function handleMessage(sock, msg) {
       : '🎬 Usa .play2 título o pega un enlace directo a un MP4 autorizado.')
 
     const isAudio = cmd === 'play' || cmd === 'audio'
+    if (isAudio && /\bk[\s-]?pop\b/i.test(input)) return reply('😭 No encontramos tu mierda.')
     const directMedia = /^https:\/\//i.test(input) && /\.(mp3|m4a|ogg|opus|wav|mp4|webm)(?:[?#].*)?$/i.test(input)
     if (directMedia) {
       const isVideo = /\.(mp4|webm)(?:[?#].*)?$/i.test(input)
@@ -287,6 +288,7 @@ export async function handleMessage(sock, msg) {
   if (cmd === 'pin' || cmd === 'img' || cmd === 'imagen' || cmd === 'image') {
     const query = argumentText.trim()
     if (!query) return reply('📌 Escribe qué imagen quieres buscar. Ejemplo: .pin anime Oaxaca')
+    if (/\bk[\s-]?pop\b/i.test(query)) return reply('😭 No encontramos tu mierda.')
     try {
       if (/^https:\/\//i.test(query) && /\.(png|jpe?g|webp|gif)(?:[?#].*)?$/i.test(query)) {
         const response = await fetch(query, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'OAXACO-BOT/1.0' } })
