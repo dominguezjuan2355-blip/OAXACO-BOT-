@@ -27,7 +27,7 @@ function youtubeUrl(input) {
 
 export async function downloadLicensedYouTubeAudio(input) {
   const url = youtubeUrl(input)
-  const metadataText = await youtubedl(url, {
+  const metadataResult = await youtubedl(url, {
     dumpSingleJson: true,
     skipDownload: true,
     noWarnings: true,
@@ -35,11 +35,20 @@ export async function downloadLicensedYouTubeAudio(input) {
     noPlaylist: true,
     socketTimeout: 20
   })
-  const metadata = JSON.parse(metadataText)
+  let metadata
+  try {
+    metadata = typeof metadataResult === 'string' ? JSON.parse(metadataResult) : metadataResult
+  } catch {
+    throw new Error('YouTube devolvió metadatos que no pude interpretar.')
+  }
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    throw new Error('YouTube no devolvió información válida del video.')
+  }
   if (!isAllowedLicense(metadata)) {
     throw new Error('No pude verificar que el video tenga licencia Creative Commons o sea de dominio público. No lo descargaré.')
   }
   const seconds = Number(metadata.duration || 0)
+  if (!Number.isFinite(seconds) || seconds <= 0) throw new Error('YouTube no informó una duración válida; no descargaré un archivo sin límite verificable.')
   if (seconds > MAX_SECONDS) throw new Error('El audio supera el límite de 15 minutos.')
   const dir = await mkdtemp(path.join(tmpdir(), 'oaxaco-audio-'))
   const sourceTemplate = path.join(dir, 'source.%(ext)s')
