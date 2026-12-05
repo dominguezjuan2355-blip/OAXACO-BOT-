@@ -25,7 +25,7 @@ No compartas el código de vinculación ni la carpeta `OaxacoSessions`.
 - General: `.menu`, `.ping`, `.uptime`, `.id`, `.userinfo`, `.getpp`.
 - Imágenes y stickers: `.pin` / `.img` / `.imagen` buscan imágenes en Pinterest y envían hasta 5 resultados agrupados en un solo álbum de WhatsApp cuando hay al menos dos imágenes. `.sticker`, `.toimg`, `.sa`.
 - Audio y video: `.play` / `.audio` buscan pistas completas descargables en Jamendo cuando el artista lo permite (`JAMENDO_CLIENT_ID` gratuito en `.env`); si no hay pista autorizada, avisan sin dividir archivos. Los enlaces de YouTube solo se descargan si se verifica licencia Creative Commons o dominio público. `.play2` / `.video` buscan y envían un video de Wikimedia Commons solo si sus metadatos indican una licencia abierta reconocida.
-- Redes sociales: `.tiktok` / `.tt`, `.instagram` / `.ig` / `.reel` y `.facebook` / `.fb` / `.fbdl` procesan enlaces públicos compatibles y envían el medio al chat. `.play2` / `.video` buscan y envían videos MP4/WebM de licencia abierta desde Wikimedia Commons; también aceptan enlaces directos autorizados.
+- Redes sociales: `.tiktok` / `.tt`, `.instagram` / `.ig` / `.reel` y `.facebook` / `.fb` / `.fbdl` procesan enlaces públicos compatibles y envían el medio al chat. `.play2` / `.video` buscan y envían videos MP4/WebM/OGG de licencia abierta desde Wikimedia Commons; también aceptan enlaces directos autorizados.
 - Subbots: `.addbot 521XXXXXXXXXX` vincula un número secundario por código; `.subbots` muestra todos y su estado; `.botprimario 1` elige el subbot principal o `.botprimario main` devuelve el rol a OAXACO BOT. Requiere configurar `BOT_OWNER` en `.env`.
 - Diversión: `.top [1-10] categoría`, `.topg`, `.topguapos`, `.topguapas`, `.topcrush`, `.topmemes`, `.8ball`, `.moneda`, `.dado`, `.elegir`, `.chiste`, `.meme`, `.ppt`, `.trivia`, `.responder`, `.adivina`, `.acertijo`, `.solucion`, `.cineemoji`, `.cine`, `.verdadfalso`, `.vf`, `.reto`, `.ship`, `.parejas`, `.kiss`, `.love`, `.hug`, `.happy`, `.dance`, `.wave`, `.pat`, `.highfive`, `.choca` y más reacciones anime.
 - Grupo: `.infogrupo`, `.admins`, `.linkgrupo`, `.encuesta`, `.setname`, `.setdesc`, `.cerrar`, `.abrir`, `.promote`, `.demote`, `.kick`, `.mute`, `.unmute`, `.warn`, `.warnings`, `.delwarn`, `.resetwarn`, `.antilink on/off`, `.del`.
@@ -38,7 +38,7 @@ No compartas el código de vinculación ni la carpeta `OaxacoSessions`.
 - `.mute` es una moderación del bot: elimina mensajes de la persona silenciada mientras el bot está conectado.
 - `.sa` sin video genera un efecto de sonido. Al responder a un video, intenta crear un sticker animado con el audio del video (máximo 25 segundos). El sticker con audio usa un formato no oficial de WhatsApp y puede no ser compatible con todos los clientes.
 - Los módulos heredados de `modules/` son archivos de referencia y no todos están conectados al manejador principal.
-- La revisión automática de GitHub comprueba sintaxis e instalación de dependencias; no sustituye una prueba real de WhatsApp.
+- La revisión automática de GitHub comprueba la instalación de dependencias y la sintaxis JavaScript; no sustituye una prueba real de WhatsApp. El descargador de YouTube también exige una duración informada y verificable antes de procesar el archivo.
 
 ## Seguridad
 
