@@ -19,4 +19,4 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Check JavaScript syntax
-        run: npm run check
+        run: npm run check && npm test
