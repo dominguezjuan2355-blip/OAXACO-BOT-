@@ -300,7 +300,7 @@ export async function handleMessage(sock, msg) {
   if (cmd === 'pin' || cmd === 'img' || cmd === 'imagen' || cmd === 'image') {
     const query = argumentText.trim()
     if (!query) return reply('📌 Escribe qué imagen quieres buscar. Ejemplo: .pin anime Oaxaca')
-    if (/\bk[\s-]?pop\b/i.test(query)) return reply('😭 No encontramos tu mierda.')
+    if (isKpopRelatedQuery(query)) return reply(KPOP_BLOCK_MESSAGE)
     try {
       if (/^https?:\/\//i.test(query)) {
         return reply('Por seguridad no descargo imágenes desde enlaces arbitrarios. Escribe el tema para buscarlas en Pinterest.')
