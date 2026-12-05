@@ -23,6 +23,76 @@ let encodingSoundSticker = false
 const MAX_AUDIO_SECONDS = 25
 const MAX_STICKER_SECONDS = 25
 const MAX_INPUT_BYTES = 64 * 1024 * 1024
+const MAX_WEBP_BYTES = 1000000
+const STICKER_EXIF_HEADER = Buffer.from([
+  0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00,
+  0x01, 0x00, 0x41, 0x57, 0x07, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x16, 0x00, 0x00, 0x00
+])
+
+function riffChunk(name, payload) {
+  const header = Buffer.alloc(8)
+  header.write(name, 0, 4, 'ascii')
+  header.writeUInt32LE(payload.length, 4)
+  return Buffer.concat([header, payload, payload.length % 2 ? Buffer.from([0]) : Buffer.alloc(0)])
+}
+
+function stickerExif() {
+  const metadata = Buffer.from(JSON.stringify({
+    'sticker-pack-id': 'com.oaxaco.bot.soundsticker',
+    'sticker-pack-name': 'OAXACO BOT',
+    'sticker-pack-publisher': 'OAXACO BOT',
+    emojis: ['🔊']
+  }))
+  const header = Buffer.from(STICKER_EXIF_HEADER)
+  header.writeUInt32LE(metadata.length, 14)
+  return Buffer.concat([header, metadata])
+}
+
+function injectWebpExif(input, exif) {
+  if (input.toString('ascii', 0, 4) !== 'RIFF' || input.toString('ascii', 8, 12) !== 'WEBP') {
+    throw new Error('FFmpeg no generó un WebP válido.')
+  }
+  const chunks = []
+  let offset = 12
+  let hasVp8x = false
+  let hasAlpha = false
+  let hasAnim = false
+  while (offset + 8 <= input.length) {
+    const name = input.toString('ascii', offset, offset + 4)
+    const size = input.readUInt32LE(offset + 4)
+    const start = offset + 8
+    const end = start + size
+    if (end > input.length) throw new Error('WebP incompleto.')
+    if (name !== 'EXIF') {
+      const payload = Buffer.from(input.subarray(start, end))
+      if (name === 'VP8X') {
+        if (payload.length < 10) throw new Error('Cabecera VP8X inválida.')
+        payload[0] |= 0x08
+        hasVp8x = true
+      }
+      if (name === 'ALPH') hasAlpha = true
+      if (name === 'ANIM') hasAnim = true
+      chunks.push(riffChunk(name, payload))
+    }
+    offset = end + (size % 2)
+  }
+  if (!hasVp8x) {
+    const vp8x = Buffer.alloc(10)
+    vp8x[0] = 0x08 | (hasAlpha ? 0x10 : 0) | (hasAnim ? 0x02 : 0)
+    vp8x.writeUIntLE(511, 4, 3)
+    vp8x.writeUIntLE(511, 7, 3)
+    chunks.unshift(riffChunk('VP8X', vp8x))
+  }
+  chunks.push(riffChunk('EXIF', exif))
+  const body = Buffer.concat(chunks)
+  const header = Buffer.alloc(12)
+  header.write('RIFF', 0, 4, 'ascii')
+  header.writeUInt32LE(4 + body.length, 4)
+  header.write('WEBP', 8, 4, 'ascii')
+  return Buffer.concat([header, body])
+}
+
 
 function keyOf(hash) {
   return Buffer.from(hash).toString('base64')
@@ -151,42 +221,65 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
     // WhatsApp limita la animación del sticker; el audio adjunto puede durar hasta 60 s.
     const stickerDuration = Math.min(MAX_STICKER_SECONDS, audioDuration)
 
+    let stickerBytes
+    let stickerSize = 512
     let converted = false
     let lastError = null
-    for (const preset of [
-      { fps: 8, quality: 35 },
-      { fps: 6, quality: 25 },
-      { fps: 5, quality: 18 },
-      { fps: 4, quality: 14 },
-      { fps: 3, quality: 10 },
-      { fps: 2, quality: 8 }
-    ]) {
+    const exif = stickerExif()
+    const webpLadder = [
+      [512, 60, 15], [384, 60, 15], [320, 60, 15],
+      [384, 45, 12], [320, 45, 12], [256, 45, 10],
+      [320, 30, 10], [256, 30, 8], [256, 20, 8]
+    ]
+    for (const [size, quality, fps] of webpLadder) {
       try {
         await runFfmpeg([
-          '-i', input, '-t', String(stickerDuration), '-an',
-          '-vf', `fps=${preset.fps},scale=512:512:force_original_aspect_ratio=increase,crop=512:512`,
-          '-c:v', 'libwebp', '-lossless', '0', '-q:v', String(preset.quality),
-          '-compression_level', '4', '-loop', '0', webp
+          '-i', input, '-t', String(stickerDuration),
+          '-vf', `fps=${fps},scale=${size}:${size}:force_original_aspect_ratio=increase,crop=${size}:${size}`,
+          '-an', '-loop', '0', '-c:v', 'libwebp_anim', '-lossless', '0',
+          '-q:v', String(quality), '-preset', 'default', '-f', 'webp', webp
         ])
-        const info = await stat(webp)
-        if (info.size > 0) {
+        const stamped = injectWebpExif(await readFile(webp), exif)
+        if (stamped.length <= MAX_WEBP_BYTES) {
+          stickerBytes = stamped
+          stickerSize = size
           converted = true
           break
         }
       } catch (error) {
         lastError = error
+        // Some ffmpeg-static builds expose libwebp but not libwebp_anim.
+        try {
+          await runFfmpeg([
+            '-i', input, '-t', String(stickerDuration),
+            '-vf', `fps=${fps},scale=${size}:${size}:force_original_aspect_ratio=increase,crop=${size}:${size}`,
+            '-an', '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
+            '-q:v', String(quality), '-compression_level', '4', '-f', 'webp', webp
+          ])
+          const stamped = injectWebpExif(await readFile(webp), exif)
+          if (stamped.length <= MAX_WEBP_BYTES) {
+            stickerBytes = stamped
+            stickerSize = size
+            converted = true
+            break
+          }
+        } catch (fallbackError) {
+          lastError = fallbackError
+        }
       }
     }
     if (!converted) {
       if (lastError) console.error('Falló la conversión del sticker:', lastError?.message || lastError)
-      throw new Error('No pude comprimir el video al tamaño permitido. Prueba con un clip más corto o de menor resolución.')
+      throw new Error('No pude generar un sticker animado compatible de menos de 1 MB. Prueba con un video más corto.')
     }
 
+    const intermediate = path.join(dir, 'audio-step1.ogg')
     await runFfmpeg([
       '-i', input, '-t', String(audioDuration), '-vn', '-map', '0:a:0',
-      '-af', 'aresample=48000:first_pts=0,asetpts=N/SR/TB',
-      '-ac', '1', '-c:a', 'libopus', '-b:a', '32k', '-ar', '48000',
-      '-map_metadata', '-1', ogg
+      '-c:a', 'libopus', '-b:a', '64k', intermediate
+    ])
+    await runFfmpeg([
+      '-i', intermediate, '-ac', '1', '-c:a', 'libopus', '-b:a', '32k', ogg
     ])
     const audioBytes = await readFile(ogg)
     const stickerBytes = await readFile(webp)
@@ -220,8 +313,8 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
     })).finish()
 
     sticker.isAnimated = true
-    sticker.width = 512
-    sticker.height = 512
+    sticker.width = stickerSize
+    sticker.height = stickerSize
     attachAudio(sticker.fileSha256, audioMessageBytes)
 
     const outgoing = generateWAMessageFromContent(jid, { stickerMessage: sticker }, {
