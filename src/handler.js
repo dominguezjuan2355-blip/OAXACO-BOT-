@@ -131,7 +131,7 @@ const menu = [
   '┃ ✦ .facebook / .fb / .fbdl enlace público de Facebook',
   '┃ ✦ .play2 / .video busca y envía videos libres/CC',
   '┃ ✦ .ytmp3 / .ytmp4 enlace YouTube con licencia Creative Commons',
-  '┃ ✦ .addbot 52XXXXXXXXXX vincular subbot (solo propietario)',
+  '┃ ✦ .code 52XXXXXXXXXX vincular tu propio WhatsApp (con consentimiento)',
   '┃ ✦ .subbots ver todos y su estado',
   '┃ ✦ .botprimario 1 / main elegir el principal',
   '┃ ✦ .ping',
