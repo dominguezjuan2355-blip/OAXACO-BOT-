@@ -20,7 +20,6 @@ const PATCHED = Symbol.for('oaxaco.sound-sticker-patch')
 const MAX_AUDIO_SECONDS = 60
 const MAX_STICKER_SECONDS = 60
 const MAX_INPUT_BYTES = 64 * 1024 * 1024
-const MAX_STICKER_BYTES = 500 * 1024
 
 function keyOf(hash) {
   return Buffer.from(hash).toString('base64')
@@ -138,7 +137,7 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
           '-compression_level', '4', '-loop', '0', webp
         ])
         const info = await stat(webp)
-        if (info.size > 0 && info.size <= MAX_STICKER_BYTES) {
+        if (info.size > 0) {
           converted = true
           break
         }
@@ -160,8 +159,8 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
     const audioBytes = await readFile(ogg)
     const stickerBytes = await readFile(webp)
     if (!audioBytes.length) throw new Error('FFmpeg no pudo extraer el audio del video.')
-    if (!stickerBytes.length || stickerBytes.length > MAX_STICKER_BYTES) {
-      throw new Error('El sticker final no cumple el límite de tamaño de WhatsApp.')
+    if (!stickerBytes.length) {
+      throw new Error('FFmpeg generó un sticker vacío.')
     }
     const seconds = Math.max(1, Math.ceil(audioDuration))
 
