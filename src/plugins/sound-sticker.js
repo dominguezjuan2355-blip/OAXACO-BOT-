@@ -15,8 +15,11 @@ import {
 const execFileAsync = promisify(execFile)
 const AUDIO_MIMETYPE = 'audio/ogg; codecs=opus'
 const STICKER_AUDIO_FIELD_TAG = (26 << 3) | 2
+const SOUND_STICKER_MESSAGE_TAG = (134 << 3) | 2
 const pendingAudio = new Map()
-const PATCHED = Symbol.for('oaxaco.sound-sticker-patch')
+const STICKER_PATCHED = Symbol.for('oaxaco.sound-sticker-patch')
+const MESSAGE_PATCHED = Symbol.for('oaxaco.sound-sticker-message-patch')
+let encodingSoundSticker = false
 const MAX_AUDIO_SECONDS = 60
 const MAX_STICKER_SECONDS = 60
 const MAX_INPUT_BYTES = 64 * 1024 * 1024
@@ -31,29 +34,62 @@ function attachAudio(hash, encodedAudio) {
 }
 
 function installStickerAudioPatch() {
-  const encoder = proto.Message.StickerMessage
-  if (!encoder?.encode || encoder.encode[PATCHED]) return
-  const original = encoder.encode
-  const patched = function (message, writer) {
-    const result = original.call(this, message, writer)
-    try {
-      if (message?.fileSha256) {
-        const key = keyOf(message.fileSha256)
-        const entry = pendingAudio.get(key)
-        if (entry && entry.expires > Date.now()) {
-          result.uint32(STICKER_AUDIO_FIELD_TAG).bytes(entry.encodedAudio)
-          pendingAudio.delete(key)
-        } else if (entry) {
-          pendingAudio.delete(key)
+  const stickerEncoder = proto.Message.StickerMessage
+  if (stickerEncoder?.encode && !stickerEncoder.encode[STICKER_PATCHED]) {
+    const originalStickerEncode = stickerEncoder.encode
+    const patchedStickerEncode = function (message, writer) {
+      const result = originalStickerEncode.call(this, message, writer)
+      try {
+        if (message?.fileSha256) {
+          const key = keyOf(message.fileSha256)
+          const entry = pendingAudio.get(key)
+          if (entry && entry.expires > Date.now()) {
+            // WhatsApp sound-sticker fields: premium=0, audioMessage=26.
+            result.uint32(24 << 3).uint32(0)
+            result.uint32(STICKER_AUDIO_FIELD_TAG).bytes(entry.encodedAudio)
+            pendingAudio.delete(key)
+          } else if (entry) {
+            pendingAudio.delete(key)
+          }
         }
+      } catch (error) {
+        console.error('No se pudo adjuntar el audio al sticker:', error?.message || error)
       }
-    } catch (error) {
-      console.error('No se pudo adjuntar el audio al sticker:', error?.message || error)
+      return result
     }
-    return result
+    patchedStickerEncode[STICKER_PATCHED] = true
+    stickerEncoder.encode = patchedStickerEncode
   }
-  patched[PATCHED] = true
-  encoder.encode = patched
+
+  const messageEncoder = proto.Message
+  if (messageEncoder?.encode && !messageEncoder.encode[MESSAGE_PATCHED]) {
+    const originalMessageEncode = messageEncoder.encode
+    const patchedMessageEncode = function (message, writer) {
+      const sticker = message?.stickerMessage
+      const hasAudio = Boolean(sticker?.fileSha256 && pendingAudio.has(keyOf(sticker.fileSha256)))
+      if (!hasAudio || encodingSoundSticker) {
+        return originalMessageEncode.call(this, message, writer)
+      }
+
+      let innerBytes
+      encodingSoundSticker = true
+      try {
+        // Encode the ordinary Message first; StickerMessage.encode appends field 26.
+        innerBytes = originalMessageEncode.call(this, message).finish()
+      } finally {
+        encodingSoundSticker = false
+      }
+
+      // WhatsApp expects Message.134 -> FutureProofMessage.1 -> Message.
+      const output = writer || originalMessageEncode.call(this, {})
+      const futureProof = output.uint32(SOUND_STICKER_MESSAGE_TAG).fork()
+      futureProof.uint32(10).bytes(innerBytes)
+      futureProof.ldelim()
+      return output
+    }
+    patchedMessageEncode[MESSAGE_PATCHED] = true
+    messageEncoder.encode = patchedMessageEncode
+  }
 }
 installStickerAudioPatch()
 
@@ -164,7 +200,7 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
     }
     const seconds = Math.max(1, Math.ceil(audioDuration))
 
-    const uploadedAudio = await upload(sock, { audio: audioBytes, mimetype: AUDIO_MIMETYPE, seconds })
+    const uploadedAudio = await upload(sock, { audio: audioBytes, mimetype: AUDIO_MIMETYPE, seconds, ptt: false })
     const uploadedSticker = await upload(sock, { sticker: stickerBytes, isAnimated: true })
     const audio = uploadedAudio?.audioMessage
     const sticker = uploadedSticker?.stickerMessage
@@ -178,7 +214,7 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
       fileSha256: audio.fileSha256,
       fileLength: audio.fileLength,
       seconds,
-      ptt: true,
+      ptt: false,
       mediaKey: audio.mediaKey,
       fileEncSha256: audio.fileEncSha256,
       directPath: audio.directPath,
