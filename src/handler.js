@@ -1,3 +1,4 @@
+import { isKpopRelatedQuery, KPOP_BLOCK_MESSAGE } from './plugins/kpop-block.js'
 import { topRanking } from './plugins/top.js'
 import { downloadContentFromMessage } from '@whiskeysockets/baileys'
 import sharp from 'sharp'
@@ -215,6 +216,7 @@ export async function handleMessage(sock, msg) {
   const [rawCommand, ...args] = body.slice(prefix.length).trim().split(/\s+/)
   const cmd = (rawCommand || '').toLowerCase()
   const argumentText = args.join(' ')
+  if (argumentText && isKpopRelatedQuery(argumentText)) return sock.sendMessage(jid, { text: KPOP_BLOCK_MESSAGE }, { quoted: msg })
   const reply = (text, extra = {}) => sock.sendMessage(jid, { text, ...extra }, { quoted: msg })
 
   if (cmd === 'menu' || cmd === 'help') {
