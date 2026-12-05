@@ -118,10 +118,6 @@ async function inspectMedia(file) {
   return { duration: 0, hasAudio: false }
 }
 
-function ownJid(sock, jid) {
-  return jid.endsWith('@lid') && sock.user?.lid ? sock.user.lid : sock.user?.id
-}
-
 async function upload(sock, media) {
   return prepareWAMessageMedia(media, { upload: sock.waUploadToServer })
 }
@@ -230,7 +226,7 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
 
     const outgoing = generateWAMessageFromContent(jid, { stickerMessage: sticker }, {
       quoted: message,
-      userJid: ownJid(sock, jid)
+      userJid: sock.user?.id
     })
     await sock.relayMessage(jid, outgoing.message, { messageId: outgoing.key.id })
     return outgoing
