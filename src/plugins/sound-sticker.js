@@ -18,7 +18,7 @@ const STICKER_AUDIO_FIELD_TAG = (26 << 3) | 2
 const pendingAudio = new Map()
 const PATCHED = Symbol.for('oaxaco.sound-sticker-patch')
 const MAX_AUDIO_SECONDS = 60
-const MAX_STICKER_SECONDS = 10
+const MAX_STICKER_SECONDS = 60
 const MAX_INPUT_BYTES = 64 * 1024 * 1024
 const MAX_STICKER_BYTES = 500 * 1024
 
@@ -123,10 +123,12 @@ export async function createVideoSoundSticker(sock, message, videoMessage) {
     let converted = false
     let lastError = null
     for (const preset of [
-      { fps: 10, quality: 48 },
       { fps: 8, quality: 35 },
       { fps: 6, quality: 25 },
-      { fps: 5, quality: 18 }
+      { fps: 5, quality: 18 },
+      { fps: 4, quality: 14 },
+      { fps: 3, quality: 10 },
+      { fps: 2, quality: 8 }
     ]) {
       try {
         await runFfmpeg([
