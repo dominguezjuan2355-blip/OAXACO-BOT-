@@ -20,10 +20,9 @@ Baileys es una biblioteca no oficial para WhatsApp Web. La vinculación automati
 
 ## Audio y descargas
 
-- `.play` / `.audio` buscan por nombre en Jamendo mediante su API oficial.
-- Solo se seleccionan pistas con `audiodownload_allowed=true` y una URL de licencia Creative Commons. Jamendo documenta ambos campos y permite que cada artista desactive la descarga.
-- Se envía un solo archivo MP3 completo; límite actual: 15 minutos y 16 MB. No se divide el audio.
-- La búsqueda requiere un `client_id` gratuito de desarrollador guardado como `JAMENDO_CLIENT_ID` en `.env`. Nunca se debe publicar `.env`.
+- `.play` / `.audio` prueban primero Internet Archive y después Openverse, mediante su API pública.
+- Openverse permite buscar audio con licencias abiertas; el bot excluye Jamendo y rechaza pistas sin licencia reutilizable verificable.
+- Se envía un único archivo de audio, con límite de 12 MB. No se divide en partes.
 - Los enlaces de YouTube se procesan únicamente si los metadatos permiten verificar Creative Commons o dominio público. Si no se puede verificar la licencia, se rechaza la descarga.
 - El módulo heredado `modules/DOWNLOAD/youtube_audio.js` depende de un endpoint externo antiguo y no se reactiva.
 - Los archivos de audio directos se validan por tipo y tamaño.
@@ -45,4 +44,4 @@ El bot utiliza `assets/menu.mp4` como video con reproducción tipo GIF. La ruta 
 
 ## Validación pendiente
 
-La revisión de sintaxis y las pruebas automáticas deben ejecutarse en GitHub Actions o Codespaces. La búsqueda real y la entrega del MP3 necesitan un `JAMENDO_CLIENT_ID` válido y una prueba en un chat de WhatsApp.
+La revisión de sintaxis y las pruebas automáticas deben ejecutarse en GitHub Actions o Codespaces. La búsqueda real y la entrega del audio necesitan conexión a Internet y una prueba en un chat de WhatsApp.
