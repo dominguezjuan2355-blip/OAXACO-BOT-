@@ -259,162 +259,27 @@ export async function handleMediaSearch(sock, msg) {
     }
 
     if (isVideo) {
-      const params = {
-        action: 'query',
-        generator: 'search',
-        gsrsearch: query + ' filetype:video',
-        gsrnamespace: '6',
-        gsrlimit: '10',
-        prop: 'imageinfo',
-        iiprop: 'url|mime|extmetadata'
-      }
-      const data = await fetchJson(commonsApi(params), 20000)
-      const pages = Object.values(data.query?.pages || {})
-      for (const page of pages) {
-        const info = page.imageinfo?.[0]
-        if (!info?.url || !/^video\/(mp4|webm)$/i.test(info.mime || '')) continue
-        try {
-          const { buffer, type } = await fetchBuffer(info.url, MAX_VIDEO_BYTES, 'video/')
-          const license = info.extmetadata?.LicenseShortName?.value?.replace(/<[^>]*>/g, '') || 'Licencia indicada por Wikimedia Commons'
-          await sock.sendMessage(jid, {
-            video: buffer,
-            mimetype: type,
-            caption: '🎬 *VIDEO DE WIKIMEDIA COMMONS*\n' +
-              String(page.title || 'Video').replace(/^File:/, '').slice(0, 150) +
-              '\nLicencia: ' + license +
-              '\nFuente: ' + (info.descriptionurl || 'https://commons.wikimedia.org/')
-          }, { quoted: msg })
-          return true
-        } catch (error) {
-          console.error('No se pudo enviar video de Commons:', error?.message || error)
-        }
-      }
-      // Último recurso: YouTube, solo si el video declara licencia Creative Commons.
-      try {
-        const video = await downloadVideoWithYtDlp(query)
-        await sock.sendMessage(jid, {
-          video: video.videoBuffer,
-          mimetype: video.mimetype,
-          fileName: 'video.' + (video.mimetype === 'video/webm' ? 'webm' : 'mp4'),
-          caption: '🎬 ' + video.title + '\nLicencia: ' + video.license + '\nFuente: ' + video.source
-        }, { quoted: msg })
-        return true
-      } catch (error) {
-        console.error('No se encontró video Creative Commons con yt-dlp:', error?.message || error)
-      }
-      await reply('😿 No encontré un video con licencia abierta verificable para: ' + query + '. Prueba con otras palabras.')
+      await reply('🔎 Buscando en YouTube: ' + query)
+      const video = await downloadVideoWithYtDlp(query)
+      await sock.sendMessage(jid, {
+        video: video.videoBuffer,
+        mimetype: video.mimetype,
+        fileName: 'video.' + (video.mimetype === 'video/webm' ? 'webm' : 'mp4'),
+        caption: '🎬 *' + video.title + '*\\nLicencia: ' + video.license + '\\nFuente: ' + video.source
+      }, { quoted: msg })
       return true
     }
 
     if (isAudio) {
-      const url = new URL('https://itunes.apple.com/search')
-      url.searchParams.set('term', query)
-      url.searchParams.set('entity', 'song')
-      url.searchParams.set('limit', '5')
-      const data = await fetchJson(url.toString())
-      const first = (data.results || []).find(item => item.trackName)
-      const search = encodeURIComponent(first ? first.trackName + ' ' + first.artistName : query)
-      const officialLinks = [
-        '🎧 YouTube Music: https://music.youtube.com/search?q=' + search,
-        '🍎 Apple Music: https://music.apple.com/search?term=' + search,
-        '🟢 Spotify: https://open.spotify.com/search/' + search
-      ].join('\n')
-
-      // Primera opción: catálogo Jamendo. Solo descarga pistas con permiso explícito del artista.
-      try {
-        const jamendo = await findJamendoAudio(first ? first.trackName + ' ' + first.artistName : query)
-        if (jamendo) {
-          await sendAudioWithCover(sock, jid, msg,
-            { buffer: jamendo.buffer, type: jamendo.type },
-            {
-              title: jamendo.title,
-              artist: jamendo.creator,
-              coverUrl: jamendo.coverUrl || first?.artworkUrl100?.replace(/100x100bb/, '600x600bb'),
-              license: jamendo.license,
-              source: jamendo.source,
-              duration: jamendo.duration || formatTrackDuration(first?.trackTimeMillis)
-            })
-          return true
-        }
-      } catch (error) {
-        console.error('Búsqueda de audio en Jamendo no disponible:', error?.message || error)
-      }
-
-      // Busca una grabación completa cuya ficha publique una licencia identificable.
-      try {
-        const audioQuery = first ? first.trackName + ' ' + first.artistName : query
-        const params = {
-          action: 'query',
-          generator: 'search',
-          gsrsearch: audioQuery + ' filetype:audio',
-          gsrnamespace: '6',
-          gsrlimit: '12',
-          prop: 'imageinfo',
-          iiprop: 'url|mime|extmetadata'
-        }
-        const commons = await fetchJson(commonsApi(params), 20000)
-        for (const page of Object.values(commons.query?.pages || {})) {
-          const info = page.imageinfo?.[0]
-          const metadata = info?.extmetadata || {}
-          const license = [
-            metadata.LicenseUrl?.value || '',
-            metadata.LicenseShortName?.value || ''
-          ].join(' ').replace(/<[^>]*>/g, ' ').trim()
-          if (!info?.url || !/^audio\/(mpeg|ogg|opus|wav|flac)$/i.test(info.mime || '') || !reusableAudioLicense(license)) continue
-          try {
-            const audio = await fetchBuffer(info.url, MAX_AUDIO_BYTES, 'audio/')
-            await sendAudioWithCover(sock, jid, msg, audio, {
-              title: String(page.title || audioQuery).replace(/^File:/, '').slice(0, 140),
-              artist: first?.artistName || '',
-              coverUrl: first?.artworkUrl100?.replace(/100x100bb/, '600x600bb'),
-              license,
-              source: info.descriptionurl || 'https://commons.wikimedia.org/',
-              duration: formatTrackDuration(first?.trackTimeMillis)
-            })
-            return true
-          } catch (error) {
-            console.error('No se pudo enviar audio libre de Commons:', error?.message || error)
-          }
-        }
-      } catch (error) {
-        console.error('Búsqueda de audio con licencia abierta no disponible:', error?.message || error)
-      }
-
-      // Fallback de música completa en Internet Archive: solo licencias que permiten reutilización comercial.
-      try {
-        const archived = await findArchiveAudio(first ? first.trackName + ' ' + first.artistName : query)
-        if (archived) {
-          await sendAudioWithCover(sock, jid, msg,
-            { buffer: archived.buffer, type: archived.type },
-            {
-              title: archived.title || query,
-              artist: archived.creator,
-              coverUrl: first?.artworkUrl100?.replace(/100x100bb/, '600x600bb') || archived.coverUrl,
-              license: archived.license,
-              source: archived.source,
-              duration: formatTrackDuration(first?.trackTimeMillis)
-            })
-          return true
-        }
-      } catch (error) {
-        console.error('Búsqueda de música abierta en Internet Archive no disponible:', error?.message || error)
-      }
-
-      // Último recurso: audio de YouTube solo con licencia Creative Commons verificable.
-      try {
-        const track = await downloadMp3WithYtDlp(query)
-        await sock.sendMessage(jid, {
-          document: track.audioBuffer,
-          mimetype: track.mimetype,
-          fileName: track.fileName,
-          caption: '🎵 *' + track.title + '*\nCanal: ' + track.artist +
-            '\nLicencia: ' + track.license + '\nFuente: ' + track.source
-        }, { quoted: msg })
-        return true
-      } catch (error) {
-        console.error('No se encontró audio Creative Commons con yt-dlp:', error?.message || error)
-      }
-      await reply('🎵 No encontré una grabación completa con licencia abierta verificable. No puedo descargar canciones comerciales sin autorización. Escúchala en un servicio oficial:\n' + officialLinks)
+      await reply('🔎 Buscando audio en YouTube: ' + query)
+      const track = await downloadMp3WithYtDlp(query)
+      await sock.sendMessage(jid, {
+        document: track.audioBuffer,
+        mimetype: track.mimetype,
+        fileName: track.fileName,
+        caption: '🎵 *' + track.title + '*\\nCanal: ' + track.artist +
+          '\\nLicencia: ' + track.license + '\\nFuente: ' + track.source
+      }, { quoted: msg })
       return true
     }
 
