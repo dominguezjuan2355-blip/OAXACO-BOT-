@@ -1,4 +1,5 @@
 import { isKpopRelatedQuery, KPOP_BLOCK_MESSAGE } from './kpop-block.js'
+import { downloadMp3WithYtDlp, downloadVideoWithYtDlp } from '../ytDlpHelper.js'
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024
 const MAX_VIDEO_BYTES = 48 * 1024 * 1024
@@ -288,7 +289,20 @@ export async function handleMediaSearch(sock, msg) {
           console.error('No se pudo enviar video de Commons:', error?.message || error)
         }
       }
-      await reply('😿 No encontré un video MP4/WebM libre que pueda enviar para: ' + query + '. Prueba con otras palabras.')
+      // Último recurso: YouTube, solo si el video declara licencia Creative Commons.
+      try {
+        const video = await downloadVideoWithYtDlp(query)
+        await sock.sendMessage(jid, {
+          video: video.videoBuffer,
+          mimetype: video.mimetype,
+          fileName: 'video.' + (video.mimetype === 'video/webm' ? 'webm' : 'mp4'),
+          caption: '🎬 ' + video.title + '\nLicencia: ' + video.license + '\nFuente: ' + video.source
+        }, { quoted: msg })
+        return true
+      } catch (error) {
+        console.error('No se encontró video Creative Commons con yt-dlp:', error?.message || error)
+      }
+      await reply('😿 No encontré un video con licencia abierta verificable para: ' + query + '. Prueba con otras palabras.')
       return true
     }
 
@@ -386,7 +400,21 @@ export async function handleMediaSearch(sock, msg) {
         console.error('Búsqueda de música abierta en Internet Archive no disponible:', error?.message || error)
       }
 
-      await reply('🎵 No encontré una grabación completa con licencia abierta que permita reutilización comercial. No puedo descargar canciones comerciales sin autorización. Escúchala en un servicio oficial:\n' + officialLinks)
+      // Último recurso: audio de YouTube solo con licencia Creative Commons verificable.
+      try {
+        const track = await downloadMp3WithYtDlp(query)
+        await sock.sendMessage(jid, {
+          document: track.audioBuffer,
+          mimetype: track.mimetype,
+          fileName: track.fileName,
+          caption: '🎵 *' + track.title + '*\nCanal: ' + track.artist +
+            '\nLicencia: ' + track.license + '\nFuente: ' + track.source
+        }, { quoted: msg })
+        return true
+      } catch (error) {
+        console.error('No se encontró audio Creative Commons con yt-dlp:', error?.message || error)
+      }
+      await reply('🎵 No encontré una grabación completa con licencia abierta verificable. No puedo descargar canciones comerciales sin autorización. Escúchala en un servicio oficial:\n' + officialLinks)
       return true
     }
 
