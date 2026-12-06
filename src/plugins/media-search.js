@@ -1,5 +1,4 @@
 import { isKpopRelatedQuery, KPOP_BLOCK_MESSAGE } from './kpop-block.js'
-import { downloadMp3WithYtDlp, downloadVideoWithYtDlp } from '../ytDlpHelper.js'
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024
 const MAX_VIDEO_BYTES = 48 * 1024 * 1024
@@ -211,45 +210,8 @@ export async function handleMediaSearch(sock, msg) {
     return true
   }
 
-  // Enlaces directos de archivos autorizados: Internet Archive / Wikimedia Commons.
-  if (/^https:\/\//i.test(query) && !isSocial) {
-    let sourceHost = ''
-    try { sourceHost = new URL(query).hostname.toLowerCase().replace(/^www\./, '') } catch {}
-    const ytAudioSource = isAudio && (sourceHost === 'archive.org' || sourceHost.endsWith('.archive.org'))
-    const ytVideoSource = isVideo && (
-      sourceHost === 'archive.org' || sourceHost.endsWith('.archive.org') ||
-      sourceHost === 'wikimedia.org' || sourceHost.endsWith('.wikimedia.org') ||
-      sourceHost === 'commons.wikimedia.org'
-    )
-
-    if (ytAudioSource || ytVideoSource) {
-      try {
-        await reply(ytAudioSource ? '🎵 Procesando archivo de audio autorizado…' : '🎬 Procesando video autorizado…')
-        if (ytAudioSource) {
-          const track = await downloadMp3WithYtDlp(query)
-          await sock.sendMessage(jid, {
-            audio: track.audioBuffer,
-            mimetype: track.mimetype,
-            fileName: track.fileName,
-            ptt: false
-          }, { quoted: msg })
-        } else {
-          const video = await downloadVideoWithYtDlp(query)
-          await sock.sendMessage(jid, {
-            video: video.videoBuffer,
-            mimetype: video.mimetype,
-            caption: video.title
-          }, { quoted: msg })
-        }
-      } catch (error) {
-        await reply('No pude procesar ese archivo: ' + String(error?.message || 'error desconocido').slice(0, 220))
-      }
-      return true
-    }
-
-    // Los demás enlaces siguen por los manejadores existentes.
-    return false
-  }
+  // Los enlaces directos siguen por los manejadores existentes.
+  if (/^https:\/\//i.test(query) && !isSocial) return false
 
   try {
     if (isSocial) {
