@@ -274,12 +274,13 @@ export async function handleMediaSearch(sock, msg) {
       await reply('🔎 Buscando audio en YouTube: ' + query)
       const track = await downloadMp3WithYtDlp(query)
       await sock.sendMessage(jid, {
-        document: track.audioBuffer,
+        audio: track.audioBuffer,
         mimetype: track.mimetype,
         fileName: track.fileName,
-        caption: '🎵 *' + track.title + '*\\nCanal: ' + track.artist +
-          '\\nLicencia: ' + track.license + '\\nFuente: ' + track.source
+        ptt: false
       }, { quoted: msg })
+      await reply('🎵 *' + track.title + '*\\nCanal: ' + track.artist +
+        '\\nLicencia: ' + track.license + '\\nFuente: ' + track.source)
       return true
     }
 
@@ -354,7 +355,7 @@ export async function handleMediaSearch(sock, msg) {
   } catch (error) {
     console.error('Error en búsqueda multimedia:', error?.message || error)
     await reply(isAudio
-      ? '😿 No pude buscar o enviar audios ahora. Inténtalo de nuevo en un momento.'
+      ? '😿 No se pudo enviar el audio: ' + String(error?.message || 'error desconocido').slice(0, 350)
       : isVideo
         ? '😿 No pude buscar o enviar videos ahora. Inténtalo de nuevo en un momento.'
         : isSocial
