@@ -252,16 +252,52 @@ export async function handleMediaSearch(sock, msg) {
     }
 
     if (isAudio) {
-      await reply('🔎 Buscando audio en YouTube: ' + query)
-      const track = await downloadMp3WithYtDlp(query)
-      await sock.sendMessage(jid, {
-        audio: track.audioBuffer,
-        mimetype: track.mimetype,
-        fileName: track.fileName,
-        ptt: false
-      }, { quoted: msg })
-      await reply('🎵 *' + track.title + '*\\nCanal: ' + track.artist +
-        '\\nLicencia: ' + track.license + '\\nFuente: ' + track.source)
+      await reply('🔎 Buscando audio autorizado: ' + query)
+      let track
+      let youtubeError = null
+
+      try {
+        track = await downloadMp3WithYtDlp(query)
+        await sock.sendMessage(jid, {
+          audio: track.audioBuffer,
+          mimetype: track.mimetype,
+          fileName: track.fileName,
+          ptt: false
+        }, { quoted: msg })
+        await reply('🎵 *' + track.title + '*\nCanal: ' + track.artist +
+          '\nLicencia: ' + track.license + '\nFuente: ' + track.source)
+        return true
+      } catch (error) {
+        youtubeError = error
+        console.error('YouTube no permitió la búsqueda; probando catálogos con licencia abierta:', error?.message || error)
+      }
+
+      let openTrack = null
+      try {
+        openTrack = await findJamendoAudio(query)
+      } catch (error) {
+        console.error('Jamendo no disponible:', error?.message || error)
+      }
+      if (!openTrack) {
+        try {
+          openTrack = await findArchiveAudio(query)
+        } catch (error) {
+          console.error('Internet Archive no disponible:', error?.message || error)
+        }
+      }
+      if (!openTrack) {
+        const reason = String(youtubeError?.message || 'YouTube no permitió la búsqueda').slice(0, 220)
+        throw new Error('YouTube bloqueó la búsqueda y no encontré una pista autorizada en Jamendo ni Internet Archive. Detalle: ' + reason)
+      }
+
+      await sendAudioWithCover(sock, jid, msg, openTrack, {
+        title: openTrack.title,
+        artist: openTrack.creator,
+        duration: openTrack.duration,
+        license: openTrack.license,
+        source: openTrack.source,
+        coverUrl: openTrack.coverUrl
+      })
       return true
     }
 
