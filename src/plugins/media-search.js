@@ -212,7 +212,7 @@ export async function handleMediaSearch(sock, msg) {
   }
 
   // Los enlaces directos siguen por los manejadores existentes.
-  if (/^https:\/\//i.test(query) && !isSocial) return false
+  if (/^https:\/\//i.test(query) && !isSocial && !isAudio && !isVideo) return false
 
   try {
     if (isSocial) {
