@@ -1,8 +1,12 @@
+import { isKpopRelatedQuery, KPOP_BLOCK_MESSAGE } from './plugins/kpop-block.js'
 import { topRanking } from './plugins/top.js'
 import { downloadContentFromMessage } from '@whiskeysockets/baileys'
 import sharp from 'sharp'
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { createVideoSoundSticker, sendRandomSoundEffect } from './plugins/sound-sticker.js'
+import { downloadLicensedYouTubeAudio } from './plugins/youtube-audio.js'
+import { searchAndDownloadJamendoAudio } from './plugins/jamendo-audio.js'
+import { searchAndDownloadCommonsVideo } from './plugins/commons-video.js'
 
 const prefix = process.env.PREFIX || '.'
 const botName = process.env.BOT_NAME || 'OAXACO BOT'
@@ -127,7 +131,7 @@ const menu = [
   '┃ ✦ .facebook / .fb / .fbdl enlace público de Facebook',
   '┃ ✦ .play2 / .video busca y envía videos libres/CC',
   '┃ ✦ .ytmp3 / .ytmp4 enlace YouTube con licencia Creative Commons',
-  '┃ ✦ .addbot 52XXXXXXXXXX vincular subbot (solo propietario)',
+  '┃ ✦ .code 52XXXXXXXXXX vincular tu propio WhatsApp (con consentimiento)',
   '┃ ✦ .subbots ver todos y su estado',
   '┃ ✦ .botprimario 1 / main elegir el principal',
   '┃ ✦ .ping',
@@ -212,11 +216,12 @@ export async function handleMessage(sock, msg) {
   const [rawCommand, ...args] = body.slice(prefix.length).trim().split(/\s+/)
   const cmd = (rawCommand || '').toLowerCase()
   const argumentText = args.join(' ')
+  if (argumentText && isKpopRelatedQuery(argumentText)) return sock.sendMessage(jid, { text: KPOP_BLOCK_MESSAGE }, { quoted: msg })
   const reply = (text, extra = {}) => sock.sendMessage(jid, { text, ...extra }, { quoted: msg })
 
   if (cmd === 'menu' || cmd === 'help') {
     try {
-      const menuGif = await readFile('./assets/menu.mp4')
+      const menuGif = await readFile(new URL('../assets/menu.mp4', import.meta.url))
       return sock.sendMessage(jid, { video: menuGif, gifPlayback: true, caption: menu }, { quoted: msg })
     } catch (error) {
       if (error?.code !== 'ENOENT') console.error('No se pudo cargar assets/menu.gif:', error?.message || error)
@@ -232,56 +237,73 @@ export async function handleMessage(sock, msg) {
   if (cmd === 'play' || cmd === 'audio' || cmd === 'play2' || cmd === 'video') {
     const input = argumentText.trim()
     if (!input) return reply(cmd === 'play'
-      ? '🎵 Usa .play canción/artista o pega un enlace directo a un MP3 autorizado.'
-      : '🎬 Usa .play2 título o pega un enlace directo a un MP4 autorizado.')
+      ? '🎵 Usa .play seguido del nombre de una pista con descarga permitida.'
+      : '🎬 Usa .play2 seguido del tema de un video con licencia abierta.')
 
     const isAudio = cmd === 'play' || cmd === 'audio'
-    const directMedia = /^https:\/\//i.test(input) && /\.(mp3|m4a|ogg|opus|wav|mp4|webm)(?:[?#].*)?$/i.test(input)
-    if (directMedia) {
-      const isVideo = /\.(mp4|webm)(?:[?#].*)?$/i.test(input)
-      if ((isAudio && isVideo) || (!isAudio && !isVideo)) {
-        return reply(isAudio ? 'Ese enlace parece ser un video, no audio.' : 'Ese enlace parece ser audio, no video.')
-      }
+    if (isAudio && /\bk[\s-]?pop\b/i.test(input)) return reply('😭 No encontramos tu mierda.')
+    if (/^https?:\/\//i.test(input) && !(isAudio && /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\//i.test(input))) {
+      return reply('Por seguridad no descargo archivos desde enlaces arbitrarios. Usa .play con el nombre de una pista permitida o .play2 con el tema del video.')
+    }
+    if (isAudio && /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\//i.test(input)) {
       try {
-        const response = await fetch(input, { signal: AbortSignal.timeout(25000), headers: { 'user-agent': 'OAXACO-BOT/1.0' } })
-        if (!response.ok) throw new Error('HTTP ' + response.status)
-        const type = response.headers.get('content-type') || ''
-        if (type && !(isAudio ? type.startsWith('audio/') || type === 'application/octet-stream' : type.startsWith('video/') || type === 'application/octet-stream')) {
-          throw new Error('El servidor no entregó un archivo multimedia válido.')
-        }
-        const declaredLength = Number(response.headers.get('content-length') || 0)
-        const limit = isAudio ? 16 * 1024 * 1024 : 48 * 1024 * 1024
-        if (declaredLength > limit) throw new Error('El archivo supera el límite permitido.')
-        const buffer = Buffer.from(await response.arrayBuffer())
-        if (!buffer.length || buffer.length > limit) throw new Error('El archivo está vacío o supera el límite permitido.')
-        return isAudio
-          ? sock.sendMessage(jid, { audio: buffer, mimetype: type.startsWith('audio/') ? type : 'audio/mpeg', fileName: 'audio' }, { quoted: msg })
-          : sock.sendMessage(jid, { video: buffer, mimetype: type.startsWith('video/') ? type : 'video/mp4', caption: '🎬 Video' }, { quoted: msg })
+        await reply('🔎 Revisando licencia y preparando el audio…')
+        const result = await downloadLicensedYouTubeAudio(input)
+        return sock.sendMessage(jid, {
+          audio: result.buffer,
+          mimetype: 'audio/mpeg',
+          fileName: result.title.replace(/[\\/:*?"<>|]/g, '_') + '.mp3',
+          ptt: false
+        }, { quoted: msg })
       } catch (error) {
-        console.error('Error descargando archivo autorizado:', error?.message || error)
-        return reply('No pude descargar ese archivo: ' + String(error?.message || 'error desconocido').slice(0, 180))
+        console.error('Error en descarga de audio con licencia:', error?.message || error)
+        return reply('No pude enviar ese audio: ' + String(error?.message || 'error desconocido').slice(0, 220))
+      }
+    }
+    if (isAudio) {
+      try {
+        await reply('🎵 Buscando una pista completa con descarga permitida…')
+        const result = await searchAndDownloadJamendoAudio(input)
+        return sock.sendMessage(jid, {
+          audio: result.buffer,
+          mimetype: 'audio/mpeg',
+          fileName: result.fileName,
+          ptt: false
+        }, { quoted: msg })
+      } catch (error) {
+        console.error('Error buscando audio abierto:', error?.message || error)
+        return reply('🎵 ' + String(error?.message || 'No encontré una pista descargable.').slice(0, 260))
+      }
+    }
+    if (!isAudio) {
+      try {
+        await reply('🎬 Buscando un video con licencia abierta…')
+        const result = await searchAndDownloadCommonsVideo(input)
+        return sock.sendMessage(jid, {
+          video: result.buffer,
+          mimetype: result.mime,
+          fileName: result.fileName,
+          caption: '🎬 *' + result.title + '*\n' +
+            result.license + '\n' + result.source
+        }, { quoted: msg })
+      } catch (error) {
+        console.error('Error buscando video con licencia abierta:', error?.message || error)
+        return reply('🎬 ' + String(error?.message || 'No encontré un video descargable.').slice(0, 240))
       }
     }
     const query = encodeURIComponent(input)
     const url = isAudio
       ? 'https://music.youtube.com/search?q=' + query
       : 'https://www.youtube.com/results?search_query=' + query
-    return reply((isAudio ? '🎵 *Búsqueda de música*' : '🎬 *Búsqueda de videos*') + '\n' + input + '\n' + url + '\n\nPara enviar un archivo, pega un enlace directo a un MP3/MP4 que tengas permiso de descargar.')
+    return reply((isAudio ? '🎵 *Búsqueda de música*' : '🎬 *Búsqueda de videos*') + '\n' + input + '\n' + url + '\n\nPara descargar desde YouTube, el video debe mostrar licencia Creative Commons o ser de dominio público. También puedes pegar un enlace directo a un archivo que tengas permiso de usar.')
   }
   if (cmd === 'pin' || cmd === 'img' || cmd === 'imagen' || cmd === 'image') {
     const query = argumentText.trim()
     if (!query) return reply('📌 Escribe qué imagen quieres buscar. Ejemplo: .pin anime Oaxaca')
+    if (isKpopRelatedQuery(query)) return reply(KPOP_BLOCK_MESSAGE)
     try {
-      if (/^https:\/\//i.test(query) && /\.(png|jpe?g|webp|gif)(?:[?#].*)?$/i.test(query)) {
-        const response = await fetch(query, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'OAXACO-BOT/1.0' } })
-        if (!response.ok) throw new Error('HTTP ' + response.status)
-        const type = response.headers.get('content-type') || ''
-        if (!type.startsWith('image/')) throw new Error('El enlace no contiene una imagen.')
-        const length = Number(response.headers.get('content-length') || 0)
-        if (length > 10 * 1024 * 1024) throw new Error('La imagen supera 10 MB.')
-        const buffer = Buffer.from(await response.arrayBuffer())
-        if (!buffer.length || buffer.length > 10 * 1024 * 1024) throw new Error('La imagen está vacía o supera 10 MB.')
-        return sock.sendMessage(jid, { image: buffer, caption: '🖼️ Imagen enviada por OAXACO BOT' }, { quoted: msg })
+      if (/^https?:\/\//i.test(query)) {
+        return reply('Por seguridad no descargo imágenes desde enlaces arbitrarios. Escribe el tema para buscarlas en Pinterest.')
       }
 
       const sourceUrl = '/search/pins/?q=' + encodeURIComponent(query)
@@ -327,7 +349,11 @@ export async function handleMessage(sock, msg) {
       const albumItems = []
       for (const item of results) {
         try {
-          const imageResponse = await fetch(item.url, {
+          const imageUrl = new URL(item.url)
+          if (imageUrl.protocol !== 'https:' || !(imageUrl.hostname === 'pinimg.com' || imageUrl.hostname.endsWith('.pinimg.com'))) {
+            throw new Error('Pinterest devolvió un servidor de imágenes no reconocido')
+          }
+          const imageResponse = await fetch(imageUrl, {
             headers: { 'user-agent': 'Mozilla/5.0 (compatible; OAXACO-BOT/1.0)', referer: 'https://www.pinterest.com/' },
             signal: AbortSignal.timeout(20000)
           })

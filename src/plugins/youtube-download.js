@@ -1,3 +1,4 @@
+import { isKpopRelatedQuery, KPOP_BLOCK_MESSAGE } from './kpop-block.js'
 import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -31,6 +32,10 @@ export async function handleYoutubeDownload(sock, msg) {
 
   const command = match[1].toLowerCase()
   const kind = command === 'ytmp3' ? 'audio' : 'video'
+  if (isKpopRelatedQuery(match[2])) {
+    await sock.sendMessage(jid, { text: KPOP_BLOCK_MESSAGE }, { quoted: msg })
+    return true
+  }
   let tempDir
   const reply = text => sock.sendMessage(jid, { text }, { quoted: msg })
 

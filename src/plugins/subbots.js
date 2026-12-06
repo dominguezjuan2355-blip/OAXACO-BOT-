@@ -20,6 +20,7 @@ const sessionsDir = path.resolve('./SubBotSessions')
 const sockets = new Map()
 const starts = new Map()
 const retryTimers = new Map()
+const pendingCodeApprovals = new Map()
 let mainSocket = null
 
 const cleanNumber = value => String(value || '').replace(/\D/g, '')
@@ -49,8 +50,24 @@ async function saveConfig(config) {
 
 function isOwner(msg) {
   const expected = ownerNumber()
-  const senderJid = msg.key?.participant || msg.key?.remoteJid || ''
-  return Boolean(expected && cleanNumber(cleanJid(senderJid).split('@')[0]) === expected)
+  if (!expected) return false
+
+  // Baileys/WhatsApp can identify the same account with a LID and
+  // expose its phone-number JID in one of the alternate key fields.
+  const senderIds = [
+    msg.key?.participantPn,
+    msg.key?.participantAlt,
+    msg.key?.senderPn,
+    msg.key?.remoteJidAlt,
+    msg.key?.participant,
+    msg.key?.remoteJid
+  ]
+
+  return senderIds.some(value => {
+    const jid = cleanJid(value)
+    const number = cleanNumber(jid.split('@')[0])
+    return number === expected
+  })
 }
 
 function getText(msg) {
@@ -203,28 +220,64 @@ export async function handleSubBotCommand(sock, msg) {
   if (!body.startsWith(prefix)) return false
   const [raw, ...args] = body.slice(prefix.length).trim().split(/\s+/)
   const cmd = String(raw || '').toLowerCase()
-  if (!['addbot', 'subbots', 'bots', 'botprimario', 'primarybot'].includes(cmd)) return false
+  if (!['code', 'addbot', 'subbots', 'bots', 'botprimario', 'primarybot'].includes(cmd)) return false
 
   const jid = msg.key.remoteJid
   const send = text => reply(sock, msg, text)
-  if (!isOwner(msg)) {
-    await send('⛔ Este comando es exclusivo del propietario. Configura BOT_OWNER en las variables de entorno.')
+  if (cmd !== 'code' && !isOwner(msg)) {
+    await send('⛔ Este comando es exclusivo del propietario.')
     return true
   }
-  if (!ownerNumber()) {
-    await send('⚙️ Falta configurar BOT_OWNER con tu número de WhatsApp en formato internacional, solo dígitos. Ejemplo: BOT_OWNER=521XXXXXXXXXX')
+  if (cmd !== 'code' && !ownerNumber()) {
+    await send('⚙️ Falta configurar BOT_OWNER con tu número de WhatsApp en formato internacional, solo dígitos.')
     return true
   }
-  if (jid.endsWith('@g.us') && cmd === 'addbot') {
-    await send('🔐 Por seguridad, usa .addbot desde el chat privado del bot para no mostrar el código de vinculación en un grupo.')
+  if ((cmd === 'code' || cmd === 'addbot') && (jid.endsWith('@g.us') || jid === 'status@broadcast')) {
+    await send('🔐 Usa este comando desde el chat privado del bot.')
     return true
   }
 
   const config = await readConfig()
-  if (cmd === 'addbot') {
-    const number = cleanNumber(args.join(' '))
+  if (cmd === 'code' || cmd === 'addbot') {
+    let number
+    if (cmd === 'code') {
+      const senderJids = [msg.key?.remoteJidAlt, msg.key?.participantPn, msg.key?.senderPn, jid]
+      const senderPhone = senderJids
+        .filter(value => typeof value === 'string' && value.endsWith('@s.whatsapp.net'))
+        .map(value => cleanNumber(value.split('@')[0]))[0]
+      if (!senderPhone || !/^\d{10,15}$/.test(senderPhone)) {
+        await send('⚠️ No pude verificar tu número de WhatsApp. Abre un chat privado con el bot desde tu cuenta principal e inténtalo otra vez.')
+        return true
+      }
+
+      if (String(args[0] || '').toLowerCase() === 'aceptar') {
+        const pending = pendingCodeApprovals.get(senderPhone)
+        if (!pending || pending.expires < Date.now()) {
+          pendingCodeApprovals.delete(senderPhone)
+          await send('⌛ La solicitud venció. Escribe .code seguido de tu número para empezar de nuevo.')
+          return true
+        }
+        number = pending.number
+        pendingCodeApprovals.delete(senderPhone)
+      } else {
+        number = cleanNumber(args.join(' '))
+        if (!/^\d{10,15}$/.test(number)) {
+          await send('Uso: .code 521XXXXXXXXXX\nEscribe tu propio número con código de país, sin + ni espacios.')
+          return true
+        }
+        if (number !== senderPhone) {
+          await send('⛔ Solo puedes generar un código para el mismo número desde el que estás escribiendo. No se permiten vincular cuentas ajenas.')
+          return true
+        }
+        pendingCodeApprovals.set(senderPhone, { number, expires: Date.now() + 5 * 60 * 1000 })
+        await send('🔐 *Antes de continuar:* al vincular tu WhatsApp, este bot guardará una sesión de tu cuenta y podrá procesar tus mensajes. El administrador del servidor puede tener acceso a esa cuenta. Continúa solo si es tu número y confías en quien opera el bot.\n\nSi aceptas, responde: *.code aceptar*\nLa solicitud vence en 5 minutos.')
+        return true
+      }
+    } else {
+      number = cleanNumber(args.join(' '))
+    }
     if (!/^\d{10,15}$/.test(number)) {
-      await send('Uso: .addbot 521XXXXXXXXXX\nEscribe el número del nuevo WhatsApp con código de país, sin + ni espacios.')
+      await send('Uso: .code 521XXXXXXXXXX\nEscribe el número del nuevo WhatsApp con código de país, sin + ni espacios.')
       return true
     }
     if (number === cleanNumber(sock.user?.id?.split('@')[0])) {
@@ -261,7 +314,7 @@ export async function handleSubBotCommand(sock, msg) {
       const status = sockets.get(number)?._isOpen ? '🟢 conectado' : '⚪ guardado / desconectado'
       rows.push((i + 1) + '. ' + number + ' — ' + status + (primary === number ? ' ⭐ PRINCIPAL' : ''))
     }
-    rows.push('', 'Usa .botprimario 1 o .botprimario ' + (config.numbers[0] || 'número') + ' para elegir.')
+    rows.push('', 'Usa .botprimario 1 o .botprimario ' + (config.numbers[0] || 'número') + ' para elegir.', 'Para vincular otro número: .code 521XXXXXXXXXX (en privado).')
     return send(rows.join('\n'))
   }
 

@@ -1,3 +1,4 @@
+import { isKpopRelatedQuery, KPOP_BLOCK_MESSAGE } from './kpop-block.js'
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024
 const MAX_VIDEO_BYTES = 48 * 1024 * 1024
@@ -27,12 +28,140 @@ async function fetchBuffer(url, maxBytes, expectedPrefix) {
   return { buffer, type }
 }
 
+
+function reusableAudioLicense(value) {
+  const license = String(value || '').toLowerCase()
+  if (/\b(nc|non-commercial|noncommercial|nd|no derivatives)\b/.test(license)) return false
+  return /creativecommons\.org\/licenses\/by(?:-sa)?\/|creativecommons\.org\/publicdomain\/(zero|mark)\//.test(license) ||
+    /\bcc\s*by(?:-sa)?(?:\s|[-\d.]|$)|\bcc0\b|public domain/.test(license)
+}
+
+async function findArchiveAudio(query) {
+  const searchUrl = new URL('https://archive.org/advancedsearch.php')
+  searchUrl.searchParams.set('q', 'mediatype:audio AND (title:(' + query + ') OR creator:(' + query + '))')
+  for (const field of ['identifier', 'title', 'creator', 'licenseurl']) searchUrl.searchParams.append('fl[]', field)
+  searchUrl.searchParams.set('rows', '6')
+  searchUrl.searchParams.set('output', 'json')
+  const search = await fetchJson(searchUrl.toString(), 20000)
+  for (const item of search.response?.docs || []) {
+    if (!item.identifier || !reusableAudioLicense(item.licenseurl)) continue
+    try {
+      const metadata = await fetchJson('https://archive.org/metadata/' + encodeURIComponent(item.identifier), 20000)
+      const license = metadata.metadata?.licenseurl || item.licenseurl
+      if (!reusableAudioLicense(license)) continue
+      const files = (metadata.files || []).filter(file => {
+        const name = String(file.name || '')
+        const format = String(file.format || '').toLowerCase()
+        const size = Number(file.size || 0)
+        return /\.(mp3|ogg|oga|opus|flac|wav)$/i.test(name) &&
+          /^(mp3|vbr mp3|mpeg audio|ogg vorbis|flac|wav|wave)$/i.test(format) &&
+          size > 0 && size <= MAX_AUDIO_BYTES &&
+          String(file.private || '').toLowerCase() !== 'true'
+      }).sort((a, b) => Number(a.size) - Number(b.size))
+      for (const file of files) {
+        const fileUrl = 'https://archive.org/download/' +
+          encodeURIComponent(item.identifier) + '/' +
+          String(file.name).split('/').map(encodeURIComponent).join('/')
+        try {
+          const { buffer, type } = await fetchBuffer(fileUrl, MAX_AUDIO_BYTES, 'audio/')
+          return {
+            buffer,
+            type,
+            title: item.title || file.name,
+            creator: item.creator || '',
+            license,
+            source: 'https://archive.org/details/' + encodeURIComponent(item.identifier),
+            coverUrl: 'https://archive.org/services/img/' + encodeURIComponent(item.identifier)
+          }
+        } catch {}
+      }
+    } catch (error) {
+      console.error('No se pudo consultar audio de Internet Archive:', error?.message || error)
+    }
+  }
+  return null
+}
+
+async function findJamendoAudio(query) {
+  const clientId = String(process.env.JAMENDO_CLIENT_ID || '').trim()
+  if (!clientId) throw new Error('Falta JAMENDO_CLIENT_ID en .env')
+  const url = new URL('https://api.jamendo.com/v3.0/tracks/')
+  url.searchParams.set('client_id', clientId)
+  url.searchParams.set('format', 'json')
+  url.searchParams.set('limit', '10')
+  url.searchParams.set('search', query)
+  url.searchParams.set('include', 'licenses')
+  url.searchParams.set('audioformat', 'mp32')
+  url.searchParams.set('audiodlformat', 'mp32')
+  const data = await fetchJson(url.toString(), 20000)
+  if (data?.headers?.status !== 'success') throw new Error('Jamendo rechazó el Client ID o la búsqueda')
+  for (const track of data.results || []) {
+    const allowed = track.audiodownload_allowed === true ||
+      String(track.audiodownload_allowed).toLowerCase() === 'true'
+    if (!allowed || !track.audiodownload) continue
+    try {
+      const audio = await fetchBuffer(track.audiodownload, MAX_AUDIO_BYTES, 'audio/')
+      return {
+        buffer: audio.buffer,
+        type: audio.type,
+        title: track.name || query,
+        creator: track.artist_name || '',
+        license: track.license_ccurl || 'Licencia publicada por Jamendo',
+        source: track.id ? 'https://www.jamendo.com/track/' + encodeURIComponent(track.id) : 'https://www.jamendo.com/',
+        coverUrl: track.album_image || track.image || '',
+        duration: track.duration ? formatTrackDuration(Number(track.duration) * 1000) : ''
+      }
+    } catch (error) {
+      console.error('No se pudo descargar pista habilitada de Jamendo:', error?.message || error)
+    }
+  }
+  return null
+}
+
 function commonsApi(params) {
   const url = new URL('https://commons.wikimedia.org/w/api.php')
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
   url.searchParams.set('format', 'json')
   url.searchParams.set('origin', '*')
   return url.toString()
+}
+
+
+async function sendAudioWithCover(sock, jid, msg, audio, details) {
+  const title = String(details.title || 'Audio').slice(0, 140)
+  const artist = String(details.artist || '').slice(0, 100)
+  const duration = details.duration ? '\nDuración: ' + details.duration : ''
+  const caption = '🎵 *' + title + '*\n' +
+    (artist ? 'Artista: ' + artist + '\n' : '') +
+    (details.license ? 'Licencia: ' + details.license + '\n' : '') +
+    (details.source ? 'Fuente: ' + details.source : '') + duration
+
+  if (details.coverUrl) {
+    try {
+      const cover = await fetchBuffer(details.coverUrl, MAX_IMAGE_BYTES, 'image/')
+      await sock.sendMessage(jid, {
+        image: cover.buffer,
+        mimetype: cover.type,
+        caption
+      }, { quoted: msg })
+    } catch (error) {
+      console.error('No se pudo enviar la portada del audio:', error?.message || error)
+    }
+  }
+
+  await sock.sendMessage(jid, {
+    audio: audio.buffer,
+    mimetype: audio.type,
+    fileName: title.replace(/[\\/:*?"<>|]/g, '_').slice(0, 90) +
+      (audio.type.includes('mpeg') ? '.mp3' : '.audio'),
+    ptt: false
+  }, { quoted: msg })
+}
+
+function formatTrackDuration(milliseconds) {
+  const seconds = Math.floor(Number(milliseconds || 0) / 1000)
+  if (!seconds) return ''
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 
 async function fetchSocialMedia(url) {
@@ -54,11 +183,15 @@ async function fetchSocialMedia(url) {
 export async function handleMediaSearch(sock, msg) {
   const jid = msg.key.remoteJid
   const body = msg.message?.conversation || msg.message?.extendedTextMessage?.text || ''
-  const match = body.match(/^\.(play|audio|play2|video|tiktok|tt|instagram|ig|reels|reel|facebook|fb|fbdl)\s*([\s\S]*)$/i)
+  const match = body.match(/^\.(play|audio|play2|video|tik\s*tok|tiktok|tt|instagram|ig|reels|reel|facebook|fb|fbdl)\s*([\s\S]*)$/i)
   if (!match) return false
 
-  const command = match[1].toLowerCase()
+  const command = match[1].toLowerCase().replace(/\s+/g, '')
   const query = (match[2] || '').trim()
+  if (query && isKpopRelatedQuery(query)) {
+    await sock.sendMessage(jid, { text: KPOP_BLOCK_MESSAGE }, { quoted: msg })
+    return true
+  }
   const isAudio = command === 'play' || command === 'audio'
   const isVideo = command === 'play2' || command === 'video'
   const isSocial = ['tiktok', 'tt', 'instagram', 'ig', 'reels', 'reel', 'facebook', 'fb', 'fbdl'].includes(command)
@@ -77,7 +210,7 @@ export async function handleMediaSearch(sock, msg) {
     return true
   }
 
-  // Keep the existing direct-file path for user-supplied authorized media URLs.
+  // Los enlaces directos siguen por los manejadores existentes.
   if (/^https:\/\//i.test(query) && !isSocial) return false
 
   try {
@@ -173,6 +306,26 @@ export async function handleMediaSearch(sock, msg) {
         '🟢 Spotify: https://open.spotify.com/search/' + search
       ].join('\n')
 
+      // Primera opción: catálogo Jamendo. Solo descarga pistas con permiso explícito del artista.
+      try {
+        const jamendo = await findJamendoAudio(first ? first.trackName + ' ' + first.artistName : query)
+        if (jamendo) {
+          await sendAudioWithCover(sock, jid, msg,
+            { buffer: jamendo.buffer, type: jamendo.type },
+            {
+              title: jamendo.title,
+              artist: jamendo.creator,
+              coverUrl: jamendo.coverUrl || first?.artworkUrl100?.replace(/100x100bb/, '600x600bb'),
+              license: jamendo.license,
+              source: jamendo.source,
+              duration: jamendo.duration || formatTrackDuration(first?.trackTimeMillis)
+            })
+          return true
+        }
+      } catch (error) {
+        console.error('Búsqueda de audio en Jamendo no disponible:', error?.message || error)
+      }
+
       // Busca una grabación completa cuya ficha publique una licencia identificable.
       try {
         const audioQuery = first ? first.trackName + ' ' + first.artistName : query
@@ -189,20 +342,21 @@ export async function handleMediaSearch(sock, msg) {
         for (const page of Object.values(commons.query?.pages || {})) {
           const info = page.imageinfo?.[0]
           const metadata = info?.extmetadata || {}
-          const license = String(metadata.LicenseShortName?.value || '').replace(/<[^>]*>/g, '').trim()
-          if (!info?.url || !/^audio\/(mpeg|ogg|opus|wav|flac)$/i.test(info.mime || '') || !license) continue
+          const license = [
+            metadata.LicenseUrl?.value || '',
+            metadata.LicenseShortName?.value || ''
+          ].join(' ').replace(/<[^>]*>/g, ' ').trim()
+          if (!info?.url || !/^audio\/(mpeg|ogg|opus|wav|flac)$/i.test(info.mime || '') || !reusableAudioLicense(license)) continue
           try {
-            const { buffer, type } = await fetchBuffer(info.url, MAX_AUDIO_BYTES, 'audio/')
-            await sock.sendMessage(jid, {
-              audio: buffer,
-              mimetype: type,
-              fileName: String(page.title || 'audio').replace(/^File:/, '').slice(0, 90),
-              ptt: false
-            }, { quoted: msg })
-            await reply('🎵 *UN AUDIO COMPLETO*\n' +
-              String(page.title || audioQuery).replace(/^File:/, '').slice(0, 140) +
-              '\nLicencia publicada: ' + license +
-              '\nFuente: ' + (info.descriptionurl || 'https://commons.wikimedia.org/'))
+            const audio = await fetchBuffer(info.url, MAX_AUDIO_BYTES, 'audio/')
+            await sendAudioWithCover(sock, jid, msg, audio, {
+              title: String(page.title || audioQuery).replace(/^File:/, '').slice(0, 140),
+              artist: first?.artistName || '',
+              coverUrl: first?.artworkUrl100?.replace(/100x100bb/, '600x600bb'),
+              license,
+              source: info.descriptionurl || 'https://commons.wikimedia.org/',
+              duration: formatTrackDuration(first?.trackTimeMillis)
+            })
             return true
           } catch (error) {
             console.error('No se pudo enviar audio libre de Commons:', error?.message || error)
@@ -212,7 +366,27 @@ export async function handleMediaSearch(sock, msg) {
         console.error('Búsqueda de audio con licencia abierta no disponible:', error?.message || error)
       }
 
-      await reply('🎵 No encontré una grabación completa con licencia abierta para enviar. No puedo descargar canciones comerciales sin autorización. Escúchala completa en un servicio oficial:\n' + officialLinks)
+      // Fallback de música completa en Internet Archive: solo licencias que permiten reutilización comercial.
+      try {
+        const archived = await findArchiveAudio(first ? first.trackName + ' ' + first.artistName : query)
+        if (archived) {
+          await sendAudioWithCover(sock, jid, msg,
+            { buffer: archived.buffer, type: archived.type },
+            {
+              title: archived.title || query,
+              artist: archived.creator,
+              coverUrl: first?.artworkUrl100?.replace(/100x100bb/, '600x600bb') || archived.coverUrl,
+              license: archived.license,
+              source: archived.source,
+              duration: formatTrackDuration(first?.trackTimeMillis)
+            })
+          return true
+        }
+      } catch (error) {
+        console.error('Búsqueda de música abierta en Internet Archive no disponible:', error?.message || error)
+      }
+
+      await reply('🎵 No encontré una grabación completa con licencia abierta que permita reutilización comercial. No puedo descargar canciones comerciales sin autorización. Escúchala en un servicio oficial:\n' + officialLinks)
       return true
     }
 
