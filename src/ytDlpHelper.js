@@ -16,25 +16,34 @@ async function safeUnlink(filePath) {
   try {
     await fs.unlink(filePath);
   } catch {
-    // Ignorar si ya no existe
+    // Ignorar si ya fue eliminado
+  }
+}
+
+async function cleanupMatchingTempFiles(baseTemp) {
+  const tmpFiles = await fs.readdir(os.tmpdir()).catch(() => []);
+  const baseNameOnly = path.basename(baseTemp);
+  for (const file of tmpFiles) {
+    if (file.startsWith(baseNameOnly)) {
+      await safeUnlink(path.join(os.tmpdir(), file));
+    }
   }
 }
 
 /**
- * Descarga audio en MP3 usando yt-dlp.
- * Acepta una URL o un texto de búsqueda (ej. "ytsearch1:Daft Punk Around the World").
+ * Descarga audio en MP3 (.play)
  */
 export async function downloadMp3WithYtDlp(input, timeoutMs = 60000) {
   const cleanInput = String(input || "").trim();
   if (!cleanInput) {
-    throw new Error("Falta el enlace o nombre para descargar el MP3.");
+    throw new Error("Escribe el nombre de la canción o un enlace. Ejemplo: .play Canción");
   }
 
   const target = /^https?:\/\//i.test(cleanInput)
     ? cleanInput
     : `ytsearch1:${cleanInput}`;
 
-  const baseTemp = makeTempPrefix("ytmp3");
+  const baseTemp = makeTempPrefix("playmp3");
   const outputTemplate = `${baseTemp}.%(ext)s`;
   const expectedMp3 = `${baseTemp}.mp3`;
 
@@ -83,24 +92,29 @@ export async function downloadMp3WithYtDlp(input, timeoutMs = 60000) {
       audioBuffer,
     };
   } finally {
-    await safeUnlink(expectedMp3);
+    await cleanupMatchingTempFiles(baseTemp);
   }
 }
 
 /**
- * Descarga video en MP4 usando yt-dlp (YouTube, TikTok, Instagram, etc.).
+ * Descarga video en MP4 (.play2, .fb, .tik tok, .ig)
  */
-export async function downloadVideoWithYtDlp(urlOrQuery, timeoutMs = 90000) {
+export async function downloadVideoWithYtDlp(
+  urlOrQuery,
+  { allowSearch = true, platformName = "Video", timeoutMs = 90000 } = {}
+) {
   const cleanInput = String(urlOrQuery || "").trim();
   if (!cleanInput) {
-    throw new Error("Falta el enlace o búsqueda para descargar el video.");
+    throw new Error(`Falta el texto o enlace para ${platformName}.`);
   }
 
-  const target = /^https?:\/\//i.test(cleanInput)
-    ? cleanInput
-    : `ytsearch1:${cleanInput}`;
+  const isUrl = /^https?:\/\//i.test(cleanInput);
+  if (!isUrl && !allowSearch) {
+    throw new Error(`Envía un enlace válido para descargar de ${platformName}.`);
+  }
 
-  const baseTemp = makeTempPrefix("ytvid");
+  const target = isUrl ? cleanInput : `ytsearch1:${cleanInput}`;
+  const baseTemp = makeTempPrefix("vidmp4");
   const outputTemplate = `${baseTemp}.%(ext)s`;
 
   try {
@@ -124,11 +138,12 @@ export async function downloadVideoWithYtDlp(urlOrQuery, timeoutMs = 90000) {
       }
     );
 
-    const title = String(stdout || "")
-      .trim()
-      .split("\n")
-      .pop()
-      ?.trim() || "Video";
+    const title =
+      String(stdout || "")
+        .trim()
+        .split("\n")
+        .pop()
+        ?.trim() || platformName;
 
     const tmpFiles = await fs.readdir(os.tmpdir());
     const baseNameOnly = path.basename(baseTemp);
@@ -141,22 +156,12 @@ export async function downloadVideoWithYtDlp(urlOrQuery, timeoutMs = 90000) {
     const fullVideoPath = path.join(os.tmpdir(), matchedFile);
     const videoBuffer = await fs.readFile(fullVideoPath);
 
-    await safeUnlink(fullVideoPath);
-
     return {
       title,
       mimetype: "video/mp4",
       videoBuffer,
     };
-  } catch (err) {
-    // Limpieza en caso de error
-    const tmpFiles = await fs.readdir(os.tmpdir()).catch(() => []);
-    const baseNameOnly = path.basename(baseTemp);
-    for (const f of tmpFiles) {
-      if (f.startsWith(baseNameOnly)) {
-        await safeUnlink(path.join(os.tmpdir(), f));
-      }
-    }
-    throw err;
+  } finally {
+    await cleanupMatchingTempFiles(baseTemp);
   }
 }
