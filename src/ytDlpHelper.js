@@ -26,6 +26,7 @@ async function inspectMedia(input, timeoutMs) {
   ], { timeout: timeoutMs, maxBuffer: 12 * 1024 * 1024 })
   let metadata
   try { metadata = JSON.parse(stdout) } catch { throw new Error('yt-dlp no devolvió información válida.') }
+  if (Array.isArray(metadata.entries)) metadata = metadata.entries.find(Boolean) || metadata
   if (!isCreativeCommons(metadata)) {
     throw new Error('El contenido no declara una licencia Creative Commons verificable. Solo puedo descargar contenido autorizado o con licencia abierta.')
   }
