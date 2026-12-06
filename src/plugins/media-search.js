@@ -326,7 +326,6 @@ export async function handleMediaSearch(sock, msg) {
             })
           return true
         }
-        }
       } catch (error) {
         console.error('Búsqueda de música abierta en Internet Archive no disponible:', error?.message || error)
       }
