@@ -183,10 +183,10 @@ async function fetchSocialMedia(url) {
 export async function handleMediaSearch(sock, msg) {
   const jid = msg.key.remoteJid
   const body = msg.message?.conversation || msg.message?.extendedTextMessage?.text || ''
-  const match = body.match(/^\.(play|audio|play2|video|tiktok|tt|instagram|ig|reels|reel|facebook|fb|fbdl)\s*([\s\S]*)$/i)
+  const match = body.match(/^\.(play|audio|play2|video|tik\s*tok|tiktok|tt|instagram|ig|reels|reel|facebook|fb|fbdl)\s*([\s\S]*)$/i)
   if (!match) return false
 
-  const command = match[1].toLowerCase()
+  const command = match[1].toLowerCase().replace(/\s+/g, '')
   const query = (match[2] || '').trim()
   if (query && isKpopRelatedQuery(query)) {
     await sock.sendMessage(jid, { text: KPOP_BLOCK_MESSAGE }, { quoted: msg })
