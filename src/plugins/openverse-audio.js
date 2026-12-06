@@ -67,7 +67,7 @@ export async function searchAndDownloadOpenverseAudio(query) {
         license: String(item.license_url || item.license || 'Licencia abierta'),
         source: String(item.foreign_landing_url || item.detail_url || 'https://openverse.org/'),
         coverUrl: item.thumbnail || '',
-        duration: duration > 0 ? Math.floor(duration / 1000) + ':' + String(Math.floor(duration / 1000) % 60).padStart(2, '0') : ''
+        duration: duration > 0 ? Math.floor(Math.floor(duration / 1000) / 60) + ':' + String(Math.floor(duration / 1000) % 60).padStart(2, '0') : ''
       }
     } catch (error) {
       console.error('Openverse: no se pudo descargar una pista:', error?.message || error)
