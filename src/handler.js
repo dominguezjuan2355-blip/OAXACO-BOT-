@@ -5,7 +5,7 @@ import sharp from 'sharp'
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { createVideoSoundSticker, sendRandomSoundEffect } from './plugins/sound-sticker.js'
 import { downloadLicensedYouTubeAudio } from './plugins/youtube-audio.js'
-import { searchAndDownloadJamendoAudio } from './plugins/jamendo-audio.js'
+import { searchAndDownloadOpenverseAudio } from './plugins/openverse-audio.js'
 import { searchAndDownloadCommonsVideo } from './plugins/commons-video.js'
 
 const prefix = process.env.PREFIX || '.'
@@ -263,7 +263,7 @@ export async function handleMessage(sock, msg) {
     if (isAudio) {
       try {
         await reply('🎵 Buscando una pista completa con descarga permitida…')
-        const result = await searchAndDownloadJamendoAudio(input)
+        const result = await searchAndDownloadOpenverseAudio(input)
         return sock.sendMessage(jid, {
           audio: result.buffer,
           mimetype: 'audio/mpeg',
