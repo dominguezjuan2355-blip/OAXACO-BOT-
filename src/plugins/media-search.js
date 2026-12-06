@@ -191,18 +191,7 @@ export async function handleMediaSearch(sock, msg) {
         throw new Error('El enlace no corresponde a ' + (socialPlatform === 'tiktok' ? 'TikTok.' : socialPlatform === 'facebook' ? 'Facebook.' : 'Instagram.'))
       }
 
-      if (socialPlatform === 'tiktok') {
-        await reply(
-          '🎬 *DESCARGADOR SAVEFROM*\n' +
-          '1. Abre https://savefrom.net/\n' +
-          '2. Pega este enlace en la página:\n' + query + '\n' +
-          '3. Elige una opción disponible y descarga solo contenido que tengas derecho a guardar.\n\n' +
-          'Nota: SaveFrom se abre en tu navegador; el bot no descarga el archivo automáticamente.'
-        )
-        return true
-      }
-
-      await reply('⏳ Procesando enlace con yt-dlp...')
+      await reply('⏳ Descargando el video y preparándolo para enviarlo al chat...')
       const video = await downloadVideoWithYtDlp(query)
       const platformName = socialPlatform === 'tiktok' ? 'TIKTOK' : socialPlatform === 'facebook' ? 'FACEBOOK' : 'INSTAGRAM'
       await sock.sendMessage(jid, {
