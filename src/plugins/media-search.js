@@ -225,36 +225,17 @@ export async function handleMediaSearch(sock, msg) {
       if (!allowed.some(domain => host === domain || host.endsWith('.' + domain))) {
         throw new Error('El enlace no corresponde a ' + (socialPlatform === 'tiktok' ? 'TikTok.' : socialPlatform === 'facebook' ? 'Facebook.' : 'Instagram.'))
       }
-      await reply('⏳ Procesando enlace de ' + (socialPlatform === 'tiktok' ? 'TikTok' : socialPlatform === 'facebook' ? 'Facebook' : 'Instagram') + '...')
-      const endpoint = 'https://dix.lat/v1/' + socialPlatform + '?url=' + encodeURIComponent(query)
-      const result = await fetchJson(endpoint, 30000)
-      if (!result?.success || !result?.data) throw new Error('El proveedor no encontró contenido público descargable.')
-      const data = result.data
-      const caption = (socialPlatform === 'tiktok' ? '🎵 *TIKTOK*\n' : socialPlatform === 'facebook' ? '📘 *FACEBOOK*\n' : '📸 *INSTAGRAM*\n') +
-        (data.title || data.author || 'Contenido público')
-      const candidates = socialPlatform === 'tiktok' && Array.isArray(data.images) && data.images.length
-        ? data.images.slice(0, 8).map(url => ({ url }))
-        : socialPlatform === 'instagram' && Array.isArray(data.data)
-          ? data.data.slice(0, 8).map(item => ({ url: item.url || item.video || item.image })).filter(item => item.url)
-          : socialPlatform === 'facebook' && Array.isArray(data.data)
-          ? data.data.filter(item => !item.shouldRender && item.url).slice(0, 4).map(item => ({ url: item.url }))
-          : [{ url: data.video || data.video_hd || data.video_wm || data.url }].filter(item => item.url)
-      let sent = 0
-      for (const item of candidates) {
-        try {
-          const media = await fetchSocialMedia(item.url)
-          if (media.type.startsWith('video/')) {
-            await sock.sendMessage(jid, { video: media.buffer, mimetype: media.type, caption: sent === 0 ? caption : '' }, { quoted: msg })
-          } else {
-            await sock.sendMessage(jid, { image: media.buffer, mimetype: media.type, caption: sent === 0 ? caption : '' }, { quoted: msg })
-          }
-          sent++
-        } catch (error) {
-          console.error('No se pudo enviar un elemento social:', error?.message || error)
-        }
-      }
-      if (!sent) throw new Error('No se pudo descargar ningún archivo. Puede ser privado, eliminado o no compatible.')
-      await reply('✅ Envié ' + sent + ' archivo(s) de ' + (socialPlatform === 'tiktok' ? 'TikTok.' : socialPlatform === 'facebook' ? 'Facebook.' : 'Instagram.'))
+
+      await reply('⏳ Procesando enlace con yt-dlp...')
+      const video = await downloadVideoWithYtDlp(query)
+      const platformName = socialPlatform === 'tiktok' ? 'TIKTOK' : socialPlatform === 'facebook' ? 'FACEBOOK' : 'INSTAGRAM'
+      await sock.sendMessage(jid, {
+        video: video.videoBuffer,
+        mimetype: video.mimetype,
+        fileName: 'video.' + (video.mimetype === 'video/webm' ? 'webm' : 'mp4'),
+        caption: '🎬 *' + platformName + '*\n' + video.title +
+          '\nLicencia: ' + video.license + '\nFuente: ' + video.source
+      }, { quoted: msg })
       return true
     }
 
