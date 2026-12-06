@@ -83,7 +83,8 @@ async function findArchiveAudio(query) {
 }
 
 async function findJamendoAudio(query) {
-  const clientId = process.env.JAMENDO_CLIENT_ID || '709fa152'
+  const clientId = String(process.env.JAMENDO_CLIENT_ID || '').trim()
+  if (!clientId) throw new Error('Falta JAMENDO_CLIENT_ID en .env')
   const url = new URL('https://api.jamendo.com/v3.0/tracks/')
   url.searchParams.set('client_id', clientId)
   url.searchParams.set('format', 'json')
@@ -93,6 +94,7 @@ async function findJamendoAudio(query) {
   url.searchParams.set('audioformat', 'mp32')
   url.searchParams.set('audiodlformat', 'mp32')
   const data = await fetchJson(url.toString(), 20000)
+  if (data?.headers?.status !== 'success') throw new Error('Jamendo rechazó el Client ID o la búsqueda')
   for (const track of data.results || []) {
     const allowed = track.audiodownload_allowed === true ||
       String(track.audiodownload_allowed).toLowerCase() === 'true'
