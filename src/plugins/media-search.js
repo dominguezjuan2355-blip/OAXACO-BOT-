@@ -1,5 +1,6 @@
 import { isKpopRelatedQuery, KPOP_BLOCK_MESSAGE } from './kpop-block.js'
 import { downloadMp3WithYtDlp, downloadVideoWithYtDlp } from '../ytDlpHelper.js'
+import { searchAndDownloadOpenverseAudio } from './openverse-audio.js'
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024
 const MAX_VIDEO_BYTES = 48 * 1024 * 1024
@@ -78,42 +79,6 @@ async function findArchiveAudio(query) {
       }
     } catch (error) {
       console.error('No se pudo consultar audio de Internet Archive:', error?.message || error)
-    }
-  }
-  return null
-}
-
-async function findJamendoAudio(query) {
-  const clientId = String(process.env.JAMENDO_CLIENT_ID || '').trim()
-  if (!clientId) throw new Error('Falta JAMENDO_CLIENT_ID en .env')
-  const url = new URL('https://api.jamendo.com/v3.0/tracks/')
-  url.searchParams.set('client_id', clientId)
-  url.searchParams.set('format', 'json')
-  url.searchParams.set('limit', '10')
-  url.searchParams.set('search', query)
-  url.searchParams.set('include', 'licenses')
-  url.searchParams.set('audioformat', 'mp32')
-  url.searchParams.set('audiodlformat', 'mp32')
-  const data = await fetchJson(url.toString(), 20000)
-  if (data?.headers?.status !== 'success') throw new Error('Jamendo rechazó el Client ID o la búsqueda')
-  for (const track of data.results || []) {
-    const allowed = track.audiodownload_allowed === true ||
-      String(track.audiodownload_allowed).toLowerCase() === 'true'
-    if (!allowed || !track.audiodownload) continue
-    try {
-      const audio = await fetchBuffer(track.audiodownload, MAX_AUDIO_BYTES, 'audio/')
-      return {
-        buffer: audio.buffer,
-        type: audio.type,
-        title: track.name || query,
-        creator: track.artist_name || '',
-        license: track.license_ccurl || 'Licencia publicada por Jamendo',
-        source: track.id ? 'https://www.jamendo.com/track/' + encodeURIComponent(track.id) : 'https://www.jamendo.com/',
-        coverUrl: track.album_image || track.image || '',
-        duration: track.duration ? formatTrackDuration(Number(track.duration) * 1000) : ''
-      }
-    } catch (error) {
-      console.error('No se pudo descargar pista habilitada de Jamendo:', error?.message || error)
     }
   }
   return null
@@ -285,23 +250,22 @@ export async function handleMediaSearch(sock, msg) {
 
       let openTrack = null
       try {
-        openTrack = await findJamendoAudio(query)
+        openTrack = await findArchiveAudio(query)
       } catch (error) {
-        console.error('Jamendo no disponible:', error?.message || error)
+        console.error('Internet Archive no disponible:', error?.message || error)
       }
       if (!openTrack) {
         try {
-          openTrack = await findArchiveAudio(query)
+          openTrack = await searchAndDownloadOpenverseAudio(query)
         } catch (error) {
-          console.error('Internet Archive no disponible:', error?.message || error)
+          console.error('Openverse no disponible:', error?.message || error)
         }
       }
       if (!openTrack) {
         await reply(
-          '😿 No encontré una descarga autorizada para: *' + query + '*\\n\\n' +
-          'Puedes buscar música y descargar las pistas que sus autores permiten en Jamendo: ' +
-          'https://www.jamendo.com/\\n\\n' +
-          'También puedes probar otra búsqueda con el nombre del artista.'
+          '😿 No encontré una pista con descarga autorizada para: *' + query + '*\\n\\n' +
+          'Prueba buscar en Openverse: https://openverse.org/\\n' +
+          'También puedes intentar con el nombre del artista.'
         )
         return true
       }
