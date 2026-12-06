@@ -31,7 +31,9 @@ async function fetchBuffer(url, maxBytes, expectedPrefix) {
 
 function reusableAudioLicense(value) {
   const license = String(value || '').toLowerCase()
-  return /creativecommons\.org\/licenses\/by\/|creativecommons\.org\/licenses\/by-sa\/|creativecommons\.org\/publicdomain\/(zero|mark)\//.test(license)
+  if (/\b(nc|non-commercial|noncommercial|nd|no derivatives)\b/.test(license)) return false
+  return /creativecommons\.org\/licenses\/by(?:-sa)?\/|creativecommons\.org\/publicdomain\/(zero|mark)\//.test(license) ||
+    /\bcc\s*by(?:-sa)?(?:\s|[-\d.]|$)|\bcc0\b|public domain/.test(license)
 }
 
 async function findArchiveAudio(query) {
@@ -68,7 +70,8 @@ async function findArchiveAudio(query) {
             title: item.title || file.name,
             creator: item.creator || '',
             license,
-            source: 'https://archive.org/details/' + encodeURIComponent(item.identifier)
+            source: 'https://archive.org/details/' + encodeURIComponent(item.identifier),
+            coverUrl: 'https://archive.org/services/img/' + encodeURIComponent(item.identifier)
           }
         } catch {}
       }
@@ -85,6 +88,44 @@ function commonsApi(params) {
   url.searchParams.set('format', 'json')
   url.searchParams.set('origin', '*')
   return url.toString()
+}
+
+
+async function sendAudioWithCover(sock, jid, msg, audio, details) {
+  const title = String(details.title || 'Audio').slice(0, 140)
+  const artist = String(details.artist || '').slice(0, 100)
+  const duration = details.duration ? '\nDuración: ' + details.duration : ''
+  const caption = '🎵 *' + title + '*\n' +
+    (artist ? 'Artista: ' + artist + '\n' : '') +
+    (details.license ? 'Licencia: ' + details.license + '\n' : '') +
+    (details.source ? 'Fuente: ' + details.source : '') + duration
+
+  if (details.coverUrl) {
+    try {
+      const cover = await fetchBuffer(details.coverUrl, MAX_IMAGE_BYTES, 'image/')
+      await sock.sendMessage(jid, {
+        image: cover.buffer,
+        mimetype: cover.type,
+        caption
+      }, { quoted: msg })
+    } catch (error) {
+      console.error('No se pudo enviar la portada del audio:', error?.message || error)
+    }
+  }
+
+  await sock.sendMessage(jid, {
+    audio: audio.buffer,
+    mimetype: audio.type,
+    fileName: title.replace(/[\\/:*?"<>|]/g, '_').slice(0, 90) +
+      (audio.type.includes('mpeg') ? '.mp3' : '.audio'),
+    ptt: false
+  }, { quoted: msg })
+}
+
+function formatTrackDuration(milliseconds) {
+  const seconds = Math.floor(Number(milliseconds || 0) / 1000)
+  if (!seconds) return ''
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 
 async function fetchSocialMedia(url) {
@@ -245,20 +286,21 @@ export async function handleMediaSearch(sock, msg) {
         for (const page of Object.values(commons.query?.pages || {})) {
           const info = page.imageinfo?.[0]
           const metadata = info?.extmetadata || {}
-          const license = String(metadata.LicenseShortName?.value || '').replace(/<[^>]*>/g, '').trim()
-          if (!info?.url || !/^audio\/(mpeg|ogg|opus|wav|flac)$/i.test(info.mime || '') || !license) continue
+          const license = [
+            metadata.LicenseUrl?.value || '',
+            metadata.LicenseShortName?.value || ''
+          ].join(' ').replace(/<[^>]*>/g, ' ').trim()
+          if (!info?.url || !/^audio\/(mpeg|ogg|opus|wav|flac)$/i.test(info.mime || '') || !reusableAudioLicense(license)) continue
           try {
-            const { buffer, type } = await fetchBuffer(info.url, MAX_AUDIO_BYTES, 'audio/')
-            await sock.sendMessage(jid, {
-              audio: buffer,
-              mimetype: type,
-              fileName: String(page.title || 'audio').replace(/^File:/, '').slice(0, 90),
-              ptt: false
-            }, { quoted: msg })
-            await reply('🎵 *UN AUDIO COMPLETO*\n' +
-              String(page.title || audioQuery).replace(/^File:/, '').slice(0, 140) +
-              '\nLicencia publicada: ' + license +
-              '\nFuente: ' + (info.descriptionurl || 'https://commons.wikimedia.org/'))
+            const audio = await fetchBuffer(info.url, MAX_AUDIO_BYTES, 'audio/')
+            await sendAudioWithCover(sock, jid, msg, audio, {
+              title: String(page.title || audioQuery).replace(/^File:/, '').slice(0, 140),
+              artist: first?.artistName || '',
+              coverUrl: first?.artworkUrl100?.replace(/100x100bb/, '600x600bb'),
+              license,
+              source: info.descriptionurl || 'https://commons.wikimedia.org/',
+              duration: formatTrackDuration(first?.trackTimeMillis)
+            })
             return true
           } catch (error) {
             console.error('No se pudo enviar audio libre de Commons:', error?.message || error)
@@ -272,18 +314,18 @@ export async function handleMediaSearch(sock, msg) {
       try {
         const archived = await findArchiveAudio(first ? first.trackName + ' ' + first.artistName : query)
         if (archived) {
-          await sock.sendMessage(jid, {
-            audio: archived.buffer,
-            mimetype: archived.type,
-            fileName: String(archived.title || 'audio').slice(0, 90),
-            ptt: false
-          }, { quoted: msg })
-          await reply('🎵 *AUDIO ENVIADO DESDE INTERNET ARCHIVE*\n' +
-            String(archived.title || query).slice(0, 140) +
-            (archived.creator ? '\nArtista: ' + String(archived.creator).slice(0, 100) : '') +
-            '\nLicencia declarada: ' + archived.license +
-            '\nFuente: ' + archived.source)
+          await sendAudioWithCover(sock, jid, msg,
+            { buffer: archived.buffer, type: archived.type },
+            {
+              title: archived.title || query,
+              artist: archived.creator,
+              coverUrl: first?.artworkUrl100?.replace(/100x100bb/, '600x600bb') || archived.coverUrl,
+              license: archived.license,
+              source: archived.source,
+              duration: formatTrackDuration(first?.trackTimeMillis)
+            })
           return true
+        }
         }
       } catch (error) {
         console.error('Búsqueda de música abierta en Internet Archive no disponible:', error?.message || error)
