@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { searchAndDownloadJamendoAudio } from '../src/plugins/jamendo-audio.js'
+import { searchAndDownloadOpenverseAudio } from '../src/plugins/openverse-audio.js'
 import { searchAndDownloadCommonsVideo } from '../src/plugins/commons-video.js'
 
 function mockFetch(handler) {
@@ -9,58 +9,60 @@ function mockFetch(handler) {
   return () => { globalThis.fetch = original }
 }
 
-test('Jamendo requiere un client_id antes de llamar al servicio', async () => {
-  const previous = process.env.JAMENDO_CLIENT_ID
-  delete process.env.JAMENDO_CLIENT_ID
-  let calls = 0
-  const restoreFetch = mockFetch(async () => { calls++; throw new Error('No debería llamar a fetch') })
-  try {
-    await assert.rejects(
-      searchAndDownloadJamendoAudio('instrumental'),
-      /JAMENDO_CLIENT_ID/
-    )
-    assert.equal(calls, 0)
-  } finally {
-    restoreFetch()
-    if (previous === undefined) delete process.env.JAMENDO_CLIENT_ID
-    else process.env.JAMENDO_CLIENT_ID = previous
-  }
-})
-
-test('Jamendo devuelve un único MP3 completo cuando la descarga y licencia están permitidas', async () => {
-  const previous = process.env.JAMENDO_CLIENT_ID
-  process.env.JAMENDO_CLIENT_ID = 'test-client-id'
+test('Openverse busca audio con licencia abierta y descarga un archivo completo', async () => {
   const audioBytes = Buffer.from([1, 2, 3, 4, 5])
   let calls = 0
   const restoreFetch = mockFetch(async url => {
     calls++
-    if (String(url).includes('/tracks/')) {
+    if (String(url).includes('/v1/audio/')) {
+      const parsed = new URL(String(url))
+      assert.equal(parsed.searchParams.get('excluded_source'), 'jamendo')
       return Response.json({
-        headers: { status: 'success' },
         results: [{
-          id: 'track-1',
-          name: 'Tema de prueba',
-          artist_name: 'Artista de prueba',
-          duration: 180,
-          audiodownload_allowed: true,
-          audiodownload: 'https://www.jamendo.com/download/track-1',
-          license_ccurl: 'https://creativecommons.org/licenses/by/4.0/',
-          shareurl: 'https://www.jamendo.com/track/track-1'
+          title: 'Tema de prueba',
+          creator: 'Artista de prueba',
+          url: 'https://audio.example/track.mp3',
+          foreign_landing_url: 'https://source.example/track',
+          license: 'by',
+          license_url: 'https://creativecommons.org/licenses/by/4.0/',
+          provider: 'example',
+          duration: 180000
         }]
       })
     }
     return new Response(audioBytes, { headers: { 'content-type': 'audio/mpeg' } })
   })
   try {
-    const result = await searchAndDownloadJamendoAudio('tema de prueba')
+    const result = await searchAndDownloadOpenverseAudio('tema de prueba')
     assert.deepEqual(result.buffer, audioBytes)
-    assert.match(result.fileName, /\.mp3$/)
-    assert.equal(result.seconds, 180)
+    assert.equal(result.title, 'Tema de prueba')
+    assert.equal(result.type, 'audio/mpeg')
     assert.equal(calls, 2)
   } finally {
     restoreFetch()
-    if (previous === undefined) delete process.env.JAMENDO_CLIENT_ID
-    else process.env.JAMENDO_CLIENT_ID = previous
+  }
+})
+
+test('Openverse ignora resultados Jamendo y pistas sin licencia abierta', async () => {
+  let calls = 0
+  const restoreFetch = mockFetch(async url => {
+    calls++
+    if (String(url).includes('/v1/audio/')) {
+      return Response.json({
+        results: [
+          { url: 'https://jamendo.com/file.mp3', provider: 'jamendo', license_url: 'https://creativecommons.org/licenses/by/4.0/' },
+          { url: 'https://audio.example/restricted.mp3', provider: 'other', license_url: 'https://creativecommons.org/licenses/by-nc/4.0/' }
+        ]
+      })
+    }
+    throw new Error('No debe descargar resultados rechazados')
+  })
+  try {
+    const result = await searchAndDownloadOpenverseAudio('pista')
+    assert.equal(result, null)
+    assert.equal(calls, 1)
+  } finally {
+    restoreFetch()
   }
 })
 
@@ -122,67 +124,6 @@ test('Wikimedia Commons descarga un video con licencia CC reconocida', async () 
     assert.equal(calls, 2)
   } finally {
     restoreFetch()
-  }
-})
-
-
-test('Jamendo no descarga pistas sin permiso explícito de descarga', async () => {
-  const previous = process.env.JAMENDO_CLIENT_ID
-  process.env.JAMENDO_CLIENT_ID = 'test-client-id'
-  let calls = 0
-  const restoreFetch = mockFetch(async () => {
-    calls++
-    return Response.json({
-      headers: { status: 'success' },
-      results: [{
-        id: 'restricted-track',
-        duration: 120,
-        audiodownload_allowed: false,
-        audiodownload: '',
-        license_ccurl: 'https://creativecommons.org/licenses/by/4.0/'
-      }]
-    })
-  })
-  try {
-    await assert.rejects(
-      searchAndDownloadJamendoAudio('pista restringida'),
-      /No encontramos una pista descargable/
-    )
-    assert.equal(calls, 1)
-  } finally {
-    restoreFetch()
-    if (previous === undefined) delete process.env.JAMENDO_CLIENT_ID
-    else process.env.JAMENDO_CLIENT_ID = previous
-  }
-})
-
-test('Jamendo no intenta descargar pistas que exceden 15 minutos', async () => {
-  const previous = process.env.JAMENDO_CLIENT_ID
-  process.env.JAMENDO_CLIENT_ID = 'test-client-id'
-  let calls = 0
-  const restoreFetch = mockFetch(async () => {
-    calls++
-    return Response.json({
-      headers: { status: 'success' },
-      results: [{
-        id: 'long-track',
-        duration: 901,
-        audiodownload_allowed: true,
-        audiodownload: 'https://www.jamendo.com/download/long-track',
-        license_ccurl: 'https://creativecommons.org/licenses/by/4.0/'
-      }]
-    })
-  })
-  try {
-    await assert.rejects(
-      searchAndDownloadJamendoAudio('pista larga'),
-      /supera el límite de 15 minutos/
-    )
-    assert.equal(calls, 1)
-  } finally {
-    restoreFetch()
-    if (previous === undefined) delete process.env.JAMENDO_CLIENT_ID
-    else process.env.JAMENDO_CLIENT_ID = previous
   }
 })
 
