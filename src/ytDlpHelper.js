@@ -22,7 +22,7 @@ async function inspectMedia(input, timeoutMs) {
   const target = /^https?:\/\//i.test(cleanInput) ? cleanInput : 'ytsearch1:' + cleanInput
   const { stdout } = await execFileAsync('yt-dlp', [
     target, '--dump-single-json', '--skip-download', '--no-warnings',
-    '--no-playlist', '--no-call-home'
+    '--no-playlist'
   ], { timeout: timeoutMs, maxBuffer: 12 * 1024 * 1024 })
   let metadata
   try { metadata = JSON.parse(stdout) } catch { throw new Error('yt-dlp no devolvió información válida.') }
@@ -43,7 +43,7 @@ async function download(input, kind, timeoutMs) {
   try {
     const output = path.join(tempDir, '%(id)s.%(ext)s')
     const args = [
-      target, '--no-warnings', '--no-playlist', '--no-call-home',
+      target, '--no-warnings', '--no-playlist',
       '--max-filesize', kind === 'audio' ? '12M' : '48M',
       '--match-filter', 'duration <= 900',
       '-o', output
