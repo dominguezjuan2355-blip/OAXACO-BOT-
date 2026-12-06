@@ -82,6 +82,40 @@ async function findArchiveAudio(query) {
   return null
 }
 
+async function findJamendoAudio(query) {
+  const clientId = process.env.JAMENDO_CLIENT_ID || '709fa152'
+  const url = new URL('https://api.jamendo.com/v3.0/tracks/')
+  url.searchParams.set('client_id', clientId)
+  url.searchParams.set('format', 'json')
+  url.searchParams.set('limit', '10')
+  url.searchParams.set('search', query)
+  url.searchParams.set('include', 'licenses')
+  url.searchParams.set('audioformat', 'mp32')
+  url.searchParams.set('audiodlformat', 'mp32')
+  const data = await fetchJson(url.toString(), 20000)
+  for (const track of data.results || []) {
+    const allowed = track.audiodownload_allowed === true ||
+      String(track.audiodownload_allowed).toLowerCase() === 'true'
+    if (!allowed || !track.audiodownload) continue
+    try {
+      const audio = await fetchBuffer(track.audiodownload, MAX_AUDIO_BYTES, 'audio/')
+      return {
+        buffer: audio.buffer,
+        type: audio.type,
+        title: track.name || query,
+        creator: track.artist_name || '',
+        license: track.license_ccurl || 'Licencia publicada por Jamendo',
+        source: track.id ? 'https://www.jamendo.com/track/' + encodeURIComponent(track.id) : 'https://www.jamendo.com/',
+        coverUrl: track.album_image || track.image || '',
+        duration: track.duration ? formatTrackDuration(Number(track.duration) * 1000) : ''
+      }
+    } catch (error) {
+      console.error('No se pudo descargar pista habilitada de Jamendo:', error?.message || error)
+    }
+  }
+  return null
+}
+
 function commonsApi(params) {
   const url = new URL('https://commons.wikimedia.org/w/api.php')
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
@@ -269,6 +303,26 @@ export async function handleMediaSearch(sock, msg) {
         '🍎 Apple Music: https://music.apple.com/search?term=' + search,
         '🟢 Spotify: https://open.spotify.com/search/' + search
       ].join('\n')
+
+      // Primera opción: catálogo Jamendo. Solo descarga pistas con permiso explícito del artista.
+      try {
+        const jamendo = await findJamendoAudio(first ? first.trackName + ' ' + first.artistName : query)
+        if (jamendo) {
+          await sendAudioWithCover(sock, jid, msg,
+            { buffer: jamendo.buffer, type: jamendo.type },
+            {
+              title: jamendo.title,
+              artist: jamendo.creator,
+              coverUrl: jamendo.coverUrl || first?.artworkUrl100?.replace(/100x100bb/, '600x600bb'),
+              license: jamendo.license,
+              source: jamendo.source,
+              duration: jamendo.duration || formatTrackDuration(first?.trackTimeMillis)
+            })
+          return true
+        }
+      } catch (error) {
+        console.error('Búsqueda de audio en Jamendo no disponible:', error?.message || error)
+      }
 
       // Busca una grabación completa cuya ficha publique una licencia identificable.
       try {
