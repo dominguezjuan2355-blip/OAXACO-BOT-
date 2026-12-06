@@ -214,7 +214,7 @@ export async function handleMediaSearch(sock, msg) {
   // Enlaces directos de archivos autorizados: Internet Archive / Wikimedia Commons.
   if (/^https:\/\//i.test(query) && !isSocial) {
     let sourceHost = ''
-    try { sourceHost = new URL(query).hostname.toLowerCase().replace(/^www\\./, '') } catch {}
+    try { sourceHost = new URL(query).hostname.toLowerCase().replace(/^www\./, '') } catch {}
     const ytAudioSource = isAudio && (sourceHost === 'archive.org' || sourceHost.endsWith('.archive.org'))
     const ytVideoSource = isVideo && (
       sourceHost === 'archive.org' || sourceHost.endsWith('.archive.org') ||
