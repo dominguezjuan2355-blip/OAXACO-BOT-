@@ -226,6 +226,17 @@ export async function handleMediaSearch(sock, msg) {
         throw new Error('El enlace no corresponde a ' + (socialPlatform === 'tiktok' ? 'TikTok.' : socialPlatform === 'facebook' ? 'Facebook.' : 'Instagram.'))
       }
 
+      if (socialPlatform === 'tiktok') {
+        await reply(
+          '🎬 *DESCARGADOR SAVEFROM*\n' +
+          '1. Abre https://savefrom.net/\n' +
+          '2. Pega este enlace en la página:\n' + query + '\n' +
+          '3. Elige una opción disponible y descarga solo contenido que tengas derecho a guardar.\n\n' +
+          'Nota: SaveFrom se abre en tu navegador; el bot no descarga el archivo automáticamente.'
+        )
+        return true
+      }
+
       await reply('⏳ Procesando enlace con yt-dlp...')
       const video = await downloadVideoWithYtDlp(query)
       const platformName = socialPlatform === 'tiktok' ? 'TIKTOK' : socialPlatform === 'facebook' ? 'FACEBOOK' : 'INSTAGRAM'
@@ -233,8 +244,8 @@ export async function handleMediaSearch(sock, msg) {
         video: video.videoBuffer,
         mimetype: video.mimetype,
         fileName: 'video.' + (video.mimetype === 'video/webm' ? 'webm' : 'mp4'),
-        caption: '🎬 *' + platformName + '*\n' + video.title +
-          '\nLicencia: ' + video.license + '\nFuente: ' + video.source
+        caption: '🎬 *' + platformName + '*\\n' + video.title +
+          '\\nLicencia: ' + video.license + '\\nFuente: ' + video.source
       }, { quoted: msg })
       return true
     }
