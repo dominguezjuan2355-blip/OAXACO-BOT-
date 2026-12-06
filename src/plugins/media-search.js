@@ -297,8 +297,13 @@ export async function handleMediaSearch(sock, msg) {
         }
       }
       if (!openTrack) {
-        const reason = String(youtubeError?.message || 'YouTube no permitió la búsqueda').slice(0, 220)
-        throw new Error('YouTube bloqueó la búsqueda y no encontré una pista autorizada en Jamendo ni Internet Archive. Detalle: ' + reason)
+        await reply(
+          '😿 No encontré una descarga autorizada para: *' + query + '*\\n\\n' +
+          'Puedes buscar música y descargar las pistas que sus autores permiten en Jamendo: ' +
+          'https://www.jamendo.com/\\n\\n' +
+          'También puedes probar otra búsqueda con el nombre del artista.'
+        )
+        return true
       }
 
       await sendAudioWithCover(sock, jid, msg, openTrack, {
